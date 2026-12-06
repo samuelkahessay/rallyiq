@@ -23,6 +23,15 @@ struct CourtPlayerTracker: Sendable {
         /// neither seed a track nor hijack a live one.
         var minimumConfidence: Double = 0.35
         var maxTrailPoints: Int = 18
+        /// How Players' clothing colours enter assignment; see `PlayerAppearanceMemory`.
+        var appearance = PlayerAppearanceMemory.Configuration()
+        /// Appearance distance by which one reading must beat another before appearance alone
+        /// settles which Player is which where position says nothing (a re-seed after both left,
+        /// or a returning Player who looks like the lost slot rather than the survivor).
+        var appearanceDecisionMargin: Double = 0.15
+        /// A detection is learned from only when no other Player is within this court-plane
+        /// distance, or boxes overlap: a crowded crop holds both Players' clothes.
+        var cleanObservationSeparationM: Double = 0.5
     }
 
     private struct Candidate: Sendable, Equatable {
@@ -52,6 +61,9 @@ struct CourtPlayerTracker: Sendable {
     }
 
     private var configuration: Configuration
+    /// What each slot's Player is wearing, learned from clean ticks and kept across a Player
+    /// leaving the frame so a returning Player can be put back in the right slot.
+    private var appearanceMemory: PlayerAppearanceMemory
     private var tracks: [CourtPlayerSlot: TrackState] = [:]
     private var consecutiveTwoDetectionTicks = 0
     private var swapRiskCount = 0
@@ -70,9 +82,11 @@ struct CourtPlayerTracker: Sendable {
 
     init(configuration: Configuration = Configuration()) {
         self.configuration = configuration
+        self.appearanceMemory = PlayerAppearanceMemory(configuration: configuration.appearance)
     }
 
     mutating func reset() {
+        appearanceMemory.reset()
         tracks.removeAll()
         consecutiveTwoDetectionTicks = 0
         swapRiskCount = 0
@@ -104,7 +118,10 @@ struct CourtPlayerTracker: Sendable {
         }
 
         let predictions = predictedTracks(at: time)
-        let assignments = assign(candidates: candidates, to: predictions, time: time, diagnostics: &diagnostics)
+        // With one slot already lost, a detection that looks like the lost Player and not like the
+        // survivor is that Player returning: it must not drag the survivor's track onto it.
+        let assignable = tracks.count == 1 ? candidates.filter { !looksLikeAbsentSlot($0) } : candidates
+        let assignments = assign(candidates: assignable, to: predictions, time: time, diagnostics: &diagnostics)
         var updated: [CourtPlayerSlot: TrackState] = [:]
 
         for slot in CourtPlayerSlot.allCases {
@@ -117,6 +134,9 @@ struct CourtPlayerTracker: Sendable {
         }
 
         tracks = updated
+        if !diagnostics.identityUncertain {
+            learnAppearance(assignments: assignments, candidates: candidates, predictions: predictions)
+        }
         readoptLostSlotIfPossible(candidates: candidates, assignments: assignments, time: time)
         // The seed debounce counts only consecutive two-candidate ticks observed
         // while unseeded (see `seedIfReady`); any tick spent on this seeded path
@@ -169,16 +189,84 @@ struct CourtPlayerTracker: Sendable {
             return
         }
 
-        tracks[.player1] = seededTrack(slot: .player1, candidate: candidates[0], time: time)
-        tracks[.player2] = seededTrack(slot: .player2, candidate: candidates[1], time: time)
-        // A re-seed after a previous population is an identity GUESS — a full dropout lost which
-        // player was which and we're re-assigning purely by court-x. Flag the next few snapshots
+        // Court side decides which Player is which unless clothing, remembered from before the
+        // dropout, says otherwise.
+        let order = appearanceOrder(of: candidates)
+        let first = order.swapped ? candidates[1] : candidates[0]
+        let second = order.swapped ? candidates[0] : candidates[1]
+        tracks[.player1] = seededTrack(slot: .player1, candidate: first, time: time)
+        tracks[.player2] = seededTrack(slot: .player2, candidate: second, time: time)
+        // A re-seed after a previous population is an identity GUESS when only court side
+        // decided it — a full dropout lost which player was which. Flag the next few snapshots
         // uncertain, exactly as readoptLostSlotIfPossible does. The first seed of a session has no
-        // prior identity to confuse, so it stays certain.
-        if hasSeededBefore {
+        // prior identity to confuse, so it stays certain, and so does a re-seed that clothing settled.
+        if hasSeededBefore, !order.decidedByAppearance {
             identityUncertainTicksRemaining = configuration.seedTicksRequired
         }
         hasSeededBefore = true
+        learnAppearance(
+            assignments: [.player1: first, .player2: second],
+            candidates: candidates,
+            predictions: [:]
+        )
+    }
+
+    /// Whether the two candidates, listed court-left to court-right, belong in swapped slots
+    /// according to remembered clothing. Court side wins unless the evidence is decisive.
+    private func appearanceOrder(of candidates: [Candidate]) -> (swapped: Bool, decidedByAppearance: Bool) {
+        guard candidates.count == 2, appearanceMemory.discriminability > 0,
+              let direct1 = appearanceMemory.mismatch(of: candidates[0].detection.appearance, with: .player1),
+              let direct2 = appearanceMemory.mismatch(of: candidates[1].detection.appearance, with: .player2),
+              let swapped1 = appearanceMemory.mismatch(of: candidates[1].detection.appearance, with: .player1),
+              let swapped2 = appearanceMemory.mismatch(of: candidates[0].detection.appearance, with: .player2) else {
+            return (false, false)
+        }
+        let direct = direct1 + direct2
+        let swapped = swapped1 + swapped2
+        let margin = configuration.appearanceDecisionMargin
+        if swapped + margin < direct { return (true, true) }
+        if direct + margin < swapped { return (false, true) }
+        return (false, false)
+    }
+
+    /// Folds each assigned detection's clothing into its slot's reference, but only from clean
+    /// observations: no other Player close enough to share the crop.
+    private mutating func learnAppearance(
+        assignments: [CourtPlayerSlot: Candidate],
+        candidates: [Candidate],
+        predictions: [CourtPlayerSlot: TrackState]
+    ) {
+        for (slot, candidate) in assignments where candidate.detection.appearance != nil {
+            let crowdedByDetection = candidates.contains { other in
+                other.detection.id != candidate.detection.id && isCrowding(other.courtPositionM, other.detection.pixelRect, candidate)
+            }
+            let crowdedByTrack = predictions.contains { otherSlot, other in
+                otherSlot != slot && isCrowding(other.courtPositionM, other.pixelRect, candidate)
+            }
+            guard !crowdedByDetection, !crowdedByTrack else { continue }
+            appearanceMemory.observe(candidate.detection.appearance, in: slot)
+        }
+    }
+
+    private func isCrowding(_ position: SIMD2<Double>, _ pixelRect: CGRect, _ candidate: Candidate) -> Bool {
+        simd_length(position - candidate.courtPositionM) < configuration.cleanObservationSeparationM
+            || pixelRect.intersects(candidate.detection.pixelRect)
+    }
+
+    /// True when `candidate` looks like the Player whose track is lost, clearly more than like the
+    /// one still tracked. Only meaningful while exactly one slot is tracked.
+    private func looksLikeAbsentSlot(_ candidate: Candidate) -> Bool {
+        guard tracks.count == 1,
+              let survivor = tracks.keys.first,
+              let absent = CourtPlayerSlot.allCases.first(where: { $0 != survivor }) else { return false }
+        return appearancePrefers(candidate, slot: absent, over: survivor)
+    }
+
+    private func appearancePrefers(_ candidate: Candidate, slot: CourtPlayerSlot, over other: CourtPlayerSlot) -> Bool {
+        guard appearanceMemory.discriminability >= 0.5,
+              let preferred = appearanceMemory.mismatch(of: candidate.detection.appearance, with: slot),
+              let rival = appearanceMemory.mismatch(of: candidate.detection.appearance, with: other) else { return false }
+        return preferred + configuration.appearanceDecisionMargin < rival
     }
 
     private func seededTrack(slot: CourtPlayerSlot, candidate: Candidate, time: TimeInterval) -> TrackState {
@@ -230,8 +318,8 @@ struct CourtPlayerTracker: Sendable {
 
         if slots.count == 2, candidates.count == 2,
            let first = predictions[slots[0]], let second = predictions[slots[1]] {
-            let direct = distance(first, candidates[0]) + distance(second, candidates[1])
-            let swapped = distance(first, candidates[1]) + distance(second, candidates[0])
+            let direct = matchCost(slots[0], first, candidates[0]) + matchCost(slots[1], second, candidates[1])
+            let swapped = matchCost(slots[0], first, candidates[1]) + matchCost(slots[1], second, candidates[0])
             let candidateSeparation = simd_length(candidates[0].courtPositionM - candidates[1].courtPositionM)
             if abs(direct - swapped) <= configuration.ambiguityMarginM
                 || candidateSeparation <= configuration.ambiguityMarginM {
@@ -265,7 +353,7 @@ struct CourtPlayerTracker: Sendable {
         for slot in slots {
             guard let track = predictions[slot] else { continue }
             for candidate in candidates where isPlausible(candidate, for: track, time: time) {
-                let cost = distance(track, candidate)
+                let cost = matchCost(slot, track, candidate)
                 plausibleCosts.append(cost)
                 if cost < (best?.cost ?? .infinity) {
                     best = (slot, candidate, cost)
@@ -314,7 +402,12 @@ struct CourtPlayerTracker: Sendable {
             return
         }
         let assignedIDs = Set(assignments.values.map(\.detection.id))
-        let spares = candidates.filter { !assignedIDs.contains($0.detection.id) }
+        // A spare that looks like the survivor and not like the lost Player is a duplicate or a
+        // bystander, not the lost Player coming back.
+        let spares = candidates.filter {
+            !assignedIDs.contains($0.detection.id)
+                && !appearancePrefers($0, slot: survivor.slot, over: missingSlot)
+        }
 
         // A well-separated spare is unambiguously the other player — adopt at once.
         if let farSpare = spares
@@ -340,6 +433,12 @@ struct CourtPlayerTracker: Sendable {
     private mutating func readopt(_ spare: Candidate, into slot: CourtPlayerSlot, time: TimeInterval) {
         tracks[slot] = seededTrack(slot: slot, candidate: spare, time: time)
         identityUncertainTicksRemaining = configuration.seedTicksRequired
+    }
+
+    /// Court-plane distance in metres plus the clothing mismatch priced in metres. The appearance
+    /// term is zero without signatures or when the Players dress alike, which leaves position alone.
+    private func matchCost(_ slot: CourtPlayerSlot, _ track: TrackState, _ candidate: Candidate) -> Double {
+        distance(track, candidate) + appearanceMemory.cost(of: candidate.detection.appearance, in: slot)
     }
 
     private func distance(_ track: TrackState, _ candidate: Candidate) -> Double {
