@@ -103,9 +103,13 @@
 		FACECAFE0014D23E4B598F14 /* CourtPlayerDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = FACECAFE0013D23E4B598F13 /* CourtPlayerDetector.swift */; };
 		FACECAFE0016D23E4B598F16 /* CourtPlayerDetectorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FACECAFE0015D23E4B598F15 /* CourtPlayerDetectorTests.swift */; };
 		FACECAFE0018D23E4B598F18 /* CourtPlayerTrackerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FACECAFE0017D23E4B598F17 /* CourtPlayerTrackerTests.swift */; };
+		FACEC0DE00040000000000B1 /* PlayerAppearanceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FACEC0DE00040000000000A1 /* PlayerAppearanceTests.swift */; };
 		FACECAFE001AD23E4B598F1A /* CourtTrackingModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = FACECAFE0019D23E4B598F19 /* CourtTrackingModels.swift */; };
 		FACECAFE001CD23E4B598F1C /* CourtPlayerTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = FACECAFE001BD23E4B598F1B /* CourtPlayerTracker.swift */; };
 		FACECAFE001ED23E4B598F1E /* CourtTrackingEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = FACECAFE001DD23E4B598F1D /* CourtTrackingEngine.swift */; };
+		FACEC0DE00030000000000B1 /* PlayerAppearanceExtractor.swift in Sources */ = {isa = PBXBuildFile; fileRef = FACEC0DE00030000000000A1 /* PlayerAppearanceExtractor.swift */; };
+		FACEC0DE00020000000000B1 /* PlayerAppearanceMemory.swift in Sources */ = {isa = PBXBuildFile; fileRef = FACEC0DE00020000000000A1 /* PlayerAppearanceMemory.swift */; };
+		FACEC0DE00010000000000B1 /* PlayerAppearance.swift in Sources */ = {isa = PBXBuildFile; fileRef = FACEC0DE00010000000000A1 /* PlayerAppearance.swift */; };
 		FACECAFE0020D23E4B598F20 /* CourtPlayersOverlayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FACECAFE001FD23E4B598F1F /* CourtPlayersOverlayView.swift */; };
 		FACECAFE0022D23E4B598F22 /* CourtMobilityMetricsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FACECAFE0021D23E4B598F21 /* CourtMobilityMetricsTests.swift */; };
 		FACECAFE0024D23E4B598F24 /* CourtMobilityMetrics.swift in Sources */ = {isa = PBXBuildFile; fileRef = FACECAFE0023D23E4B598F23 /* CourtMobilityMetrics.swift */; };
@@ -238,9 +242,13 @@
 		FACECAFE0013D23E4B598F13 /* CourtPlayerDetector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CourtPlayerDetector.swift; sourceTree = "<group>"; };
 		FACECAFE0015D23E4B598F15 /* CourtPlayerDetectorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CourtPlayerDetectorTests.swift; sourceTree = "<group>"; };
 		FACECAFE0017D23E4B598F17 /* CourtPlayerTrackerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CourtPlayerTrackerTests.swift; sourceTree = "<group>"; };
+		FACEC0DE00040000000000A1 /* PlayerAppearanceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerAppearanceTests.swift; sourceTree = "<group>"; };
 		FACECAFE0019D23E4B598F19 /* CourtTrackingModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CourtTrackingModels.swift; sourceTree = "<group>"; };
 		FACECAFE001BD23E4B598F1B /* CourtPlayerTracker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CourtPlayerTracker.swift; sourceTree = "<group>"; };
 		FACECAFE001DD23E4B598F1D /* CourtTrackingEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CourtTrackingEngine.swift; sourceTree = "<group>"; };
+		FACEC0DE00030000000000A1 /* PlayerAppearanceExtractor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerAppearanceExtractor.swift; sourceTree = "<group>"; };
+		FACEC0DE00020000000000A1 /* PlayerAppearanceMemory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerAppearanceMemory.swift; sourceTree = "<group>"; };
+		FACEC0DE00010000000000A1 /* PlayerAppearance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerAppearance.swift; sourceTree = "<group>"; };
 		FACECAFE001FD23E4B598F1F /* CourtPlayersOverlayView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CourtPlayersOverlayView.swift; sourceTree = "<group>"; };
 		FACECAFE0021D23E4B598F21 /* CourtMobilityMetricsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CourtMobilityMetricsTests.swift; sourceTree = "<group>"; };
 		FACECAFE0023D23E4B598F23 /* CourtMobilityMetrics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CourtMobilityMetrics.swift; sourceTree = "<group>"; };
@@ -345,6 +353,9 @@
 				FACECAFE0019D23E4B598F19 /* CourtTrackingModels.swift */,
 				FACECAFE001BD23E4B598F1B /* CourtPlayerTracker.swift */,
 				FACECAFE001DD23E4B598F1D /* CourtTrackingEngine.swift */,
+				FACEC0DE00030000000000A1 /* PlayerAppearanceExtractor.swift */,
+				FACEC0DE00020000000000A1 /* PlayerAppearanceMemory.swift */,
+				FACEC0DE00010000000000A1 /* PlayerAppearance.swift */,
 				FACECAFE0025D23E4B598F25 /* CameraFrame.swift */,
 				FACECAFE0027D23E4B598F27 /* LiveOverlayProjection.swift */,
 				FACECAFE0029D23E4B598F29 /* ThermalCadence.swift */,
@@ -439,6 +450,7 @@
 				FACECAFE0011D23E4B598F11 /* CourtAutoCalibrationFeedTests.swift */,
 				FACECAFE0015D23E4B598F15 /* CourtPlayerDetectorTests.swift */,
 				FACECAFE0017D23E4B598F17 /* CourtPlayerTrackerTests.swift */,
+				FACEC0DE00040000000000A1 /* PlayerAppearanceTests.swift */,
 				FACECAFE0021D23E4B598F21 /* CourtMobilityMetricsTests.swift */,
 				000000000000000000000068 /* SquashCourtGeometryTests.swift */,
 				00000000000000000000005F /* SessionLibraryStoreTests.swift */,
@@ -654,6 +666,9 @@
 				FACECAFE001AD23E4B598F1A /* CourtTrackingModels.swift in Sources */,
 				FACECAFE001CD23E4B598F1C /* CourtPlayerTracker.swift in Sources */,
 				FACECAFE001ED23E4B598F1E /* CourtTrackingEngine.swift in Sources */,
+				FACEC0DE00030000000000B1 /* PlayerAppearanceExtractor.swift in Sources */,
+				FACEC0DE00020000000000B1 /* PlayerAppearanceMemory.swift in Sources */,
+				FACEC0DE00010000000000B1 /* PlayerAppearance.swift in Sources */,
 				FACECAFE0026D23E4B598F26 /* CameraFrame.swift in Sources */,
 				FACECAFE0028D23E4B598F28 /* LiveOverlayProjection.swift in Sources */,
 				FACECAFE002AD23E4B598F2A /* ThermalCadence.swift in Sources */,
@@ -739,6 +754,7 @@
 				FACECAFE0012D23E4B598F12 /* CourtAutoCalibrationFeedTests.swift in Sources */,
 				FACECAFE0016D23E4B598F16 /* CourtPlayerDetectorTests.swift in Sources */,
 				FACECAFE0018D23E4B598F18 /* CourtPlayerTrackerTests.swift in Sources */,
+				FACEC0DE00040000000000B1 /* PlayerAppearanceTests.swift in Sources */,
 				FACECAFE0022D23E4B598F22 /* CourtMobilityMetricsTests.swift in Sources */,
 				000000000000000000000069 /* SquashCourtGeometryTests.swift in Sources */,
 				00000000000000000000005E /* SessionLibraryStoreTests.swift in Sources */,
