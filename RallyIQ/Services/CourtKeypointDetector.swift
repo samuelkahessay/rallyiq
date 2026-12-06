@@ -23,7 +23,7 @@ struct CourtKeypointObservation: Sendable, Equatable {
     var keypoints: [CalibrationLandmark: CourtKeypoint]
 }
 
-/// YOLO's pose export was trained on square letterboxed inputs, not stretched frames. This helper
+/// The court model was trained on square letterboxed inputs, not stretched frames. This helper
 /// captures that geometry so preprocessing and decode share one coordinate transform.
 struct CourtKeypointLetterboxGeometry: Sendable, Equatable {
     var sourceSize: CGSize
@@ -75,11 +75,11 @@ protocol CourtKeypointDetecting: Sendable {
     func detect(in frame: CameraFrame) async throws -> CourtKeypointObservation?
 }
 
-/// Core ML keypoint detector for the court. A YOLO-pose model with a single `court`
-/// instance and 10 keypoints in a frozen channel order is loaded by a stable resource name. If the
-/// compiled model is absent from the bundle, `detect` returns nil so calibration degrades
-/// gracefully to the manual tap flow rather than crashing — which lets the app build and ship
-/// before the model exists.
+/// Core ML keypoint detector for the court, implementing the `heatmap-v1` model contract: one
+/// square `image` input and one `heatmaps` output of shape `[1, 10, S, S]`, one probability map per
+/// landmark in `landmarkOrder`. The compiled model is loaded by a stable resource name. If it is
+/// absent from the bundle, or its metadata does not match the contract, `detect` returns nil so
+/// calibration degrades gracefully to the manual tap flow rather than crashing.
 ///
 /// `VNCoreMLModel` is immutable and safe for concurrent inference, so the model is loaded once and
 /// a fresh `VNCoreMLRequest` is created per call — no mutable request state is shared, keeping the
@@ -89,7 +89,7 @@ final class VisionCourtKeypointDetector: CourtKeypointDetecting, @unchecked Send
     private let minimumKeypointConfidence: Double
     /// Side length the model actually declares as its square image input — read from the loaded
     /// model at init, not trusted from a hardcoded default — and used to normalize the raw
-    /// YOLO-pose pixel coordinates back to the source frame after letterbox inversion.
+    /// heatmap coordinates back to the source frame after letterbox inversion.
     private let modelInputSize: Double
     private let ciContext: CIContext
     private let pixelBufferPool: CVPixelBufferPool?
@@ -101,11 +101,10 @@ final class VisionCourtKeypointDetector: CourtKeypointDetecting, @unchecked Send
     ) {
         self.minimumKeypointConfidence = minimumKeypointConfidence
         self.ciContext = CIContext()
-        // Read the model's real input side and keypoint contract at load rather than trusting a
-        // hardcoded 480: a blind .mlpackage re-export at another imgsz would silently mis-scale
-        // every keypoint, and a retrain that changed the keypoint count/class would silently
-        // mis-map them. On any mismatch we drop the model so calibration degrades to the
-        // manual tap flow instead of emitting garbage.
+        // Read the model's real input side and contract metadata at load rather than trusting a
+        // hardcoded 480: a re-export at another size would silently mis-scale every keypoint, and
+        // a model with another landmark order would silently mis-map them. On any mismatch we
+        // drop the model so calibration degrades to the manual tap flow instead of emitting garbage.
         if let loaded = Self.loadValidatedModel(named: modelName) {
             self.model = loaded.model
             self.modelInputSize = loaded.inputSize
@@ -127,25 +126,24 @@ final class VisionCourtKeypointDetector: CourtKeypointDetecting, @unchecked Send
     /// Whether a model is actually loaded — lets callers skip detection work when it isn't.
     var isAvailable: Bool { model != nil }
 
-    /// The frozen court-keypoint channel order. **Must byte-match** the training
-    /// `court_keypoints.yaml` keypoint order (training/court) — a reorder silently maps,
-    /// e.g., `tPoint → frontRight`. This is the geometric order, which is
-    /// deliberately *not* `CalibrationLandmark.allCases` order (that one is alphabetical).
+    /// The frozen court-keypoint channel order of the `heatmaps` output. A reorder silently maps,
+    /// e.g., `tPoint → frontRight`. This is the geometric order, which is deliberately *not*
+    /// `CalibrationLandmark.allCases` order (that one is alphabetical).
     static let landmarkOrder: [CalibrationLandmark] = [
         .frontLeft, .frontRight, .shortLeftWall, .shortLeftOuter, .tPoint,
         .shortRightOuter, .shortRightWall, .serviceLeftRear, .serviceCenterRear, .serviceRightRear,
     ]
 
     /// Stable fingerprint of the frozen channel order above. Pinned by a unit test so an accidental
-    /// reorder of `landmarkOrder` — which silently remaps keypoints under the wrong labels — fails
-    /// CI instead of shipping.
+    /// reorder fails CI instead of shipping, and written into the model's metadata at export so the
+    /// app can refuse a model trained with another order.
     static var landmarkOrderFingerprint: String {
         landmarkOrder.map(\.rawValue).joined(separator: ",")
     }
 
     // MARK: - Model contract validation
 
-    /// Loads the compiled model and enforces its input + keypoint contract before use. Returns the
+    /// Loads the compiled model and enforces its input size and metadata contract before use. Returns the
     /// Vision model and its real square input side, or nil when the model is absent or violates the
     /// contract — the caller then degrades to the manual tap flow.
     private static func loadValidatedModel(
@@ -156,7 +154,7 @@ final class VisionCourtKeypointDetector: CourtKeypointDetecting, @unchecked Send
               let core = try? MLModel(contentsOf: url) else { return nil }
         let description = core.modelDescription
         guard let inputSize = validatedInputSize(from: description),
-              isPoseContractCompatible(metadata: description.metadata) else {
+              isContractCompatible(metadata: description.metadata) else {
             return nil
         }
         guard let vision = try? VNCoreMLModel(for: core) else { return nil }
@@ -180,52 +178,24 @@ final class VisionCourtKeypointDetector: CourtKeypointDetecting, @unchecked Send
         return Double(pixelsWide)
     }
 
-    /// Reads the ultralytics `kpt_shape` / `names` metadata and checks it against the frozen court
-    /// contract. Delegates to the pure `isPoseMetadataCompatible` for unit testing.
-    static func isPoseContractCompatible(metadata: [MLModelMetadataKey: Any]) -> Bool {
+    /// Model contract identifier carried in the model's creator-defined metadata.
+    static let contractIdentifier = "heatmap-v1"
+    static let contractMetadataKey = "rallyiq.court.contract"
+    static let landmarksMetadataKey = "rallyiq.court.landmarks"
+
+    /// Reads the contract keys from the model's creator-defined metadata and checks them.
+    static func isContractCompatible(metadata: [MLModelMetadataKey: Any]) -> Bool {
         let creatorDefined = metadata[.creatorDefinedKey] as? [String: String]
-        return isPoseMetadataCompatible(
-            kptShape: creatorDefined?["kpt_shape"],
-            names: creatorDefined?["names"]
+        return isContractCompatible(
+            contract: creatorDefined?[contractMetadataKey],
+            landmarks: creatorDefined?[landmarksMetadataKey]
         )
     }
 
-    /// Validates ultralytics pose metadata against the frozen contract: a `[10, 3]` kpt_shape and a
-    /// single class named `court`. Absent/unparseable metadata is treated as compatible (older or
-    /// non-ultralytics exports can't be asserted from here — the exact channel-count check in
-    /// `decodeKeypoints` and the pinned `landmarkOrderFingerprint` remain the primary guards);
-    /// present-but-wrong metadata fails so a retrain that changed the count/class degrades to the
-    /// manual flow instead of silently mis-mapping keypoints.
-    static func isPoseMetadataCompatible(kptShape: String?, names: String?) -> Bool {
-        if let kptShape, let parsed = parseIntList(kptShape) {
-            guard parsed == [landmarkOrder.count, 3] else { return false }
-        }
-        if let names, let classNames = parseClassNames(names) {
-            guard classNames == ["court"] else { return false }
-        }
-        return true
-    }
-
-    /// Parses an ultralytics-style int list like `"[10, 3]"`.
-    private static func parseIntList(_ raw: String) -> [Int]? {
-        let inner = raw.trimmingCharacters(in: CharacterSet(charactersIn: "[] "))
-        guard !inner.isEmpty else { return nil }
-        let parts = inner.split(separator: ",").map { Int($0.trimmingCharacters(in: .whitespaces)) }
-        guard parts.allSatisfy({ $0 != nil }) else { return nil }
-        return parts.compactMap { $0 }
-    }
-
-    /// Parses an ultralytics-style class map like `"{0: 'court'}"` into ordered class names.
-    private static func parseClassNames(_ raw: String) -> [String]? {
-        let inner = raw.trimmingCharacters(in: CharacterSet(charactersIn: "{} "))
-        guard !inner.isEmpty else { return nil }
-        var names: [String] = []
-        for entry in inner.split(separator: ",") {
-            let sides = entry.split(separator: ":", maxSplits: 1)
-            guard sides.count == 2 else { return nil }
-            names.append(sides[1].trimmingCharacters(in: CharacterSet(charactersIn: " '\"")))
-        }
-        return names
+    /// True only when the contract id and the landmark order both match exactly. Absent metadata
+    /// rejects the model: every export is ours, so a model without the keys is not one we trained.
+    static func isContractCompatible(contract: String?, landmarks: String?) -> Bool {
+        contract == contractIdentifier && landmarks == landmarkOrderFingerprint
     }
 
     func detect(in frame: CameraFrame) async throws -> CourtKeypointObservation? {
@@ -257,12 +227,7 @@ final class VisionCourtKeypointDetector: CourtKeypointDetecting, @unchecked Send
         )
     }
 
-    /// Decode the highest-confidence court instance's 10 keypoints from a YOLO-pose Core ML output.
-    ///
-    /// ultralytics YOLO-pose exports a single `MLMultiArray` shaped `[1, 5 + K*3, N]`
-    /// (cx,cy,w,h,obj followed by x,y,conf for each keypoint and anchor), with coordinates in
-    /// letterboxed model-input pixels (0...imgsz). The parity harness verifies this layout against
-    /// the bundled export.
+    /// Decodes the `heatmaps` output of a Vision request into court keypoints.
     static func decode(
         _ results: [VNObservation]?,
         minimumConfidence: Double,
@@ -270,9 +235,9 @@ final class VisionCourtKeypointDetector: CourtKeypointDetecting, @unchecked Send
         letterboxGeometry: CourtKeypointLetterboxGeometry? = nil
     ) -> CourtKeypointObservation? {
         guard let array = (results as? [VNCoreMLFeatureValueObservation])?
-            .compactMap({ $0.featureValue.multiArrayValue })
-            .first else { return nil }
-        return decodeKeypoints(
+            .first(where: { $0.featureName == "heatmaps" })?
+            .featureValue.multiArrayValue else { return nil }
+        return decodeHeatmaps(
             from: array,
             minimumConfidence: minimumConfidence,
             modelInputSize: modelInputSize,
@@ -280,78 +245,96 @@ final class VisionCourtKeypointDetector: CourtKeypointDetecting, @unchecked Send
         )
     }
 
-    /// Decode keypoints from the raw YOLO-pose tensor. Split out from `decode` so it is unit-testable
-    /// against a synthetic `MLMultiArray` (a `VNCoreMLFeatureValueObservation` has no public init).
-    static func decodeKeypoints(
+    /// Decodes a `[1, 10, S, S]` (or `[10, S, S]`) probability heatmap tensor, one channel per
+    /// landmark in `landmarkOrder`. Per channel the peak cell gives the confidence; a log-parabola
+    /// fit through the peak and its two neighbours on each axis refines it to sub-cell precision.
+    /// Split out from `decode` so it is unit-testable against a synthetic `MLMultiArray` (a
+    /// `VNCoreMLFeatureValueObservation` has no public init).
+    static func decodeHeatmaps(
         from array: MLMultiArray,
         minimumConfidence: Double,
         modelInputSize: Double,
         letterboxGeometry: CourtKeypointLetterboxGeometry? = nil
     ) -> CourtKeypointObservation? {
         let shape = array.shape.map(\.intValue)
-        guard shape.count == 3 else { return nil }
-        let channels = shape[1]
-        let anchors = shape[2]
-        let keypointCount = landmarkOrder.count
-        // Expect EXACTLY 5 box/class channels followed by K*3 keypoint channels. An exact match
-        // pins the frozen 10-landmark contract: a retrain that changed the keypoint count
-        // shifts every channel offset, so fail safe here rather than silently mis-mapping.
-        guard channels == 5 + keypointCount * 3, anchors > 0 else { return nil }
+        let strides = array.strides.map(\.intValue)
+        guard shape.count == 3 || (shape.count == 4 && shape[0] == 1) else { return nil }
+        let offset = shape.count - 3
+        let channels = shape[offset]
+        let height = shape[offset + 1]
+        let width = shape[offset + 2]
+        let inputSide = Int(modelInputSize)
+        guard channels == landmarkOrder.count, height == width, height > 0,
+              inputSide % height == 0 else { return nil }
+        let cells = height
+        let cellStride = Double(inputSide / cells)
+        let channelStride = strides[offset]
+        let rowStride = strides[offset + 1]
+        let colStride = strides[offset + 2]
 
-        let strideChannel = array.strides[1].intValue
-        let strideAnchor = array.strides[2].intValue
-        // Read the buffer in its ACTUAL precision. ultralytics CoreML pose exports are commonly
-        // Float16; reinterpreting that as Float32 reads garbage and strides past a half-length
-        // buffer (heap over-read). Fail safe (nil) for any unexpected dtype rather than corrupt.
-        let value: (Int, Int) -> Double
+        // Read the buffer in its ACTUAL precision: reinterpreting Float16 as Float32 reads garbage
+        // and strides past a half-length buffer. Fail safe (nil) for any other dtype.
+        let value: (Int, Int, Int) -> Double
         switch array.dataType {
         case .float32:
             let pointer = array.dataPointer.assumingMemoryBound(to: Float.self)
-            value = { Double(pointer[$0 * strideChannel + $1 * strideAnchor]) }
+            value = { Double(pointer[$0 * channelStride + $1 * rowStride + $2 * colStride]) }
         case .float16:
             let pointer = array.dataPointer.assumingMemoryBound(to: Float16.self)
-            value = { Double(pointer[$0 * strideChannel + $1 * strideAnchor]) }
+            value = { Double(pointer[$0 * channelStride + $1 * rowStride + $2 * colStride]) }
         case .double:
             let pointer = array.dataPointer.assumingMemoryBound(to: Double.self)
-            value = { pointer[$0 * strideChannel + $1 * strideAnchor] }
+            value = { pointer[$0 * channelStride + $1 * rowStride + $2 * colStride] }
         default:
             return nil
         }
 
-        // Pick the anchor with the highest objectness (channel index 4).
-        var bestAnchor = -1
-        var bestObjectness = 0.0
-        for anchor in 0..<anchors {
-            let objectness = value(4, anchor)
-            if objectness > bestObjectness { bestObjectness = objectness; bestAnchor = anchor }
+        /// Offset in cells of the true peak from the centre cell, from a parabola fitted to the
+        /// log of three samples. Flat or convex neighbourhoods give no shift.
+        func refine(_ left: Double, _ centre: Double, _ right: Double) -> Double {
+            let l = log(max(left, 1e-6)), c = log(max(centre, 1e-6)), r = log(max(right, 1e-6))
+            let curvature = l - 2 * c + r
+            guard curvature < -1e-9 else { return 0 }
+            return min(max(0.5 * (l - r) / curvature, -1), 1)
         }
-        guard bestAnchor >= 0, bestObjectness >= minimumConfidence else { return nil }
 
         var keypoints: [CalibrationLandmark: CourtKeypoint] = [:]
-        for (index, landmark) in landmarkOrder.enumerated() {
-            let base = 5 + index * 3
-            let confidence = value(base + 2, bestAnchor)
-            guard confidence >= minimumConfidence else { continue }
-            let rawX = value(base, bestAnchor)
-            let rawY = value(base + 1, bestAnchor)
+        for (channel, landmark) in landmarkOrder.enumerated() {
+            var peak = -Double.infinity
+            var peakRow = 0
+            var peakCol = 0
+            for row in 0..<cells {
+                for col in 0..<cells {
+                    let candidate = value(channel, row, col)
+                    if candidate > peak { peak = candidate; peakRow = row; peakCol = col }
+                }
+            }
+            guard peak >= minimumConfidence else { continue }
+            var u = Double(peakCol)
+            var v = Double(peakRow)
+            if peakCol > 0, peakCol < cells - 1 {
+                u += refine(value(channel, peakRow, peakCol - 1), peak, value(channel, peakRow, peakCol + 1))
+            }
+            if peakRow > 0, peakRow < cells - 1 {
+                v += refine(value(channel, peakRow - 1, peakCol), peak, value(channel, peakRow + 1, peakCol))
+            }
+            let modelX = (u + 0.5) * cellStride
+            let modelY = (v + 0.5) * cellStride
             let position: PlanarVector
             if let letterboxGeometry {
                 // nil means the model placed this keypoint in the letterbox pad band — synthetic
                 // gray with no image content — so drop it rather than invent an edge landmark.
-                guard let unmapped = letterboxGeometry.sourceNormalizedPoint(modelX: rawX, modelY: rawY) else {
+                guard let unmapped = letterboxGeometry.sourceNormalizedPoint(modelX: modelX, modelY: modelY) else {
                     continue
                 }
                 position = unmapped
             } else {
                 position = PlanarVector(
-                    x: min(max(rawX / modelInputSize, 0), 1),
-                    y: min(max(rawY / modelInputSize, 0), 1)
+                    x: min(max(modelX / modelInputSize, 0), 1),
+                    y: min(max(modelY / modelInputSize, 0), 1)
                 )
             }
-            keypoints[landmark] = CourtKeypoint(
-                position: position,
-                confidence: confidence
-            )
+            keypoints[landmark] = CourtKeypoint(position: position, confidence: peak)
         }
         return keypoints.isEmpty ? nil : CourtKeypointObservation(keypoints: keypoints)
     }
