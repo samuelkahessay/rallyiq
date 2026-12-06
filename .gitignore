@@ -17,10 +17,8 @@ __pycache__/
 *.mp4
 *.m4v
 data/
-# ...but never ignore CoreML .mlpackage internals (Data/ dir matches `data/`
-# case-insensitively on macOS, which silently drops model.mlmodel + weights).
-!RallyIQ/Resources/**/Data/
-!RallyIQ/Resources/**/Data/**
+# Court model weights are never committed; a developer or CI drops the package here.
+RallyIQ/Resources/CourtKeypointModel.mlpackage/
 build/
 .playwright-mcp/
 .claude/
