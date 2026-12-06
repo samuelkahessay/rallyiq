@@ -151,6 +151,35 @@ final class CourtPlayerPoseMapperTests: XCTestCase {
         XCTAssertEqual(detections.map(\.footpoint.x), [200, 800])
     }
 
+    // The appearance provider sees only the surviving poses, court-left to court-right, and each
+    // detection receives the signature computed for its own pose.
+    func testAttachesAppearanceToTheSurvivingPosesInCourtOrder() {
+        let left = PlayerAppearanceSignature(torso: [1], legs: [])
+        let right = PlayerAppearanceSignature(torso: [0, 1], legs: [])
+        var posesSeen: [[CourtPlayerPose]] = []
+
+        let detections = CourtPlayerPoseMapper.detections(
+            from: [
+                poseAt(x: 0.1, confidence: 0.3),  // weak bystander, dropped
+                poseAt(x: 0.8, confidence: 0.9),
+                poseAt(x: 0.5, confidence: 0.85)
+            ],
+            sourceSize: sourceSize
+        ) { poses in
+            posesSeen.append(poses)
+            return [left, right]
+        }
+
+        XCTAssertEqual(posesSeen.count, 1, "one pixel pass per frame")
+        XCTAssertEqual(posesSeen[0].count, 2, "bystanders are never sampled")
+        XCTAssertEqual(detections.map(\.appearance), [left, right])
+    }
+
+    func testDetectionsCarryNoAppearanceByDefault() {
+        let detections = CourtPlayerPoseMapper.detections(from: [poseAt(x: 0.5, confidence: 0.9)], sourceSize: sourceSize)
+        XCTAssertNil(detections.first?.appearance)
+    }
+
     private func poseAt(x: Double, confidence: Double) -> CourtPlayerPose {
         CourtPlayerPose(joints: [
             .leftAnkle: jp(x - 0.02, 0.8, confidence: confidence),
