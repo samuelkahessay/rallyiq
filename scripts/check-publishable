@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+"""Fail if any git-tracked file is unfit to publish.
+
+Exit 0: clean. Exit 1: violations found. Exit 2: inconclusive (no denylist).
+
+Private terms (real names, account IDs) live in a denylist outside the repo,
+at $RALLYIQ_DENYLIST or ~/.config/rallyiq/publish-denylist.txt, so the list
+itself is never published. Everything else checked here is generic.
+"""
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(subprocess.check_output(["git", "rev-parse", "--show-toplevel"], text=True).strip())
+SELF = Path(__file__).resolve().relative_to(ROOT).as_posix()
+IMAGE_ALLOWLIST = ROOT / "scripts" / "publishable-images.txt"
+MAX_BYTES = 5 * 1024 * 1024
+
+FORBIDDEN_SUFFIXES = {
+    ".mp4", ".mov", ".m4v", ".avi", ".mkv", ".wav", ".m4a",
+    ".pt", ".pth", ".onnx", ".mlmodel", ".mlmodelc", ".safetensors", ".tflite",
+}
+FORBIDDEN_DIR_SUFFIXES = (".mlpackage", ".mlmodelc")
+IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".heic", ".gif", ".webp"}
+
+PUBLIC_PATTERNS = [
+    (re.compile(r"\b(?:import|from)\s+ultralytics\b|\bultralytics\s*[<>=~]|['\"]ultralytics['\"]"), "Ultralytics dependency (AGPL, ADR 0003)"),
+    (re.compile(r"/Users/[A-Za-z]"), "absolute home path"),
+    (re.compile(r"/Volumes/[A-Za-z]"), "absolute volume path"),
+    (re.compile(r"fly\.dev\b"), "retired Fly backend URL (ADR 0001)"),
+    (re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"), "private key"),
+    (re.compile(r"\b(?:sk-ant-|ghp_|github_pat_|AKIA)[A-Za-z0-9_]{12,}"), "token"),
+]
+
+
+def load_denylist():
+    path = Path(os.environ.get("RALLYIQ_DENYLIST", Path.home() / ".config/rallyiq/publish-denylist.txt"))
+    if not path.is_file():
+        print(f"INCONCLUSIVE: denylist not found at {path}", file=sys.stderr)
+        sys.exit(2)
+    lines = [l.strip() for l in path.read_text().splitlines()]
+    return [(re.compile(l, re.IGNORECASE), "private term") for l in lines if l and not l.startswith("#")]
+
+
+def tracked_files():
+    out = subprocess.check_output(["git", "ls-files", "-z"], cwd=ROOT)
+    return [p for p in out.decode().split("\0") if p]
+
+
+def main():
+    patterns = load_denylist() + PUBLIC_PATTERNS
+    allowed_images = set()
+    if IMAGE_ALLOWLIST.is_file():
+        allowed_images = {l.strip() for l in IMAGE_ALLOWLIST.read_text().splitlines() if l.strip() and not l.startswith("#")}
+    violations = []
+    for rel in tracked_files():
+        path = ROOT / rel
+        suffix = path.suffix.lower()
+        if any(part.endswith(FORBIDDEN_DIR_SUFFIXES) for part in Path(rel).parts) or suffix in FORBIDDEN_SUFFIXES:
+            violations.append((rel, 0, "media or model weights"))
+            continue
+        if not path.is_file():
+            continue
+        if path.stat().st_size > MAX_BYTES:
+            violations.append((rel, 0, f"file over {MAX_BYTES // (1024 * 1024)} MB"))
+        if suffix in IMAGE_SUFFIXES:
+            if rel not in allowed_images and "AppIcon.appiconset" not in rel:
+                violations.append((rel, 0, "image not reviewed (add to scripts/publishable-images.txt)"))
+            continue
+        if rel == SELF:
+            continue
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (UnicodeDecodeError, OSError):
+            continue
+        for lineno, line in enumerate(text.splitlines(), 1):
+            for rx, why in patterns:
+                if rx.search(line):
+                    violations.append((rel, lineno, why))
+    for rel, lineno, why in violations:
+        print(f"{rel}:{lineno}: {why}")
+    print(f"{len(violations)} violation(s) in {len({v[0] for v in violations})} file(s)")
+    sys.exit(1 if violations else 0)
+
+
+if __name__ == "__main__":
+    main()

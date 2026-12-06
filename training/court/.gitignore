@@ -1,0 +1,12 @@
+# Court keypoint data — generated artifacts stay out of git.
+dataset_court*/
+correction*/
+*.pt
+*.onnx
+*.mlpackage
+__pycache__/
+
+# Local v0/v1 dataset configs (absolute machine paths) + uv lock
+dataset_court_v0.yaml
+dataset_court_v1.yaml
+uv.lock

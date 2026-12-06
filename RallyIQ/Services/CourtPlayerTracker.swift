@@ -1,0 +1,439 @@
+import CoreGraphics
+import Foundation
+import simd
+
+struct CourtPlayerTracker: Sendable {
+    struct Configuration: Sendable {
+        var velocityDecayTau: TimeInterval = 0.5
+        var velocityEmaAlpha: Double = 0.35
+        var ambiguityMarginM: Double = 0.3
+        var baseJumpGateM: Double = 0.5
+        var maxSpeedMPS: Double = 6.0
+        var missedTickGateWideningM: Double = 0.5
+        var lostAfterSeconds: TimeInterval = 1.2
+        var outOfCourtMarginM: Double = 0.35
+        var seedTicksRequired: Int = 2
+        /// Minimum court-plane separation between a surviving track and a spare
+        /// (unassigned, in-court) detection before the lost slot may re-seed from
+        /// it. Guards against adopting a duplicate/ghost detection of the surviving
+        /// player as the missing player.
+        var readoptionSeparationM: Double = 1.5
+        /// Minimum detector confidence for a detection to be treated as a live
+        /// candidate. Mirrors the auto-seed floor so a low-confidence flicker can
+        /// neither seed a track nor hijack a live one.
+        var minimumConfidence: Double = 0.35
+        var maxTrailPoints: Int = 18
+    }
+
+    private struct Candidate: Sendable, Equatable {
+        var detection: CourtPlayerDetection
+        var courtPositionM: SIMD2<Double>
+    }
+
+    private struct TrackState: Sendable, Equatable {
+        var slot: CourtPlayerSlot
+        var courtPositionM: SIMD2<Double>
+        var velocityMPS: SIMD2<Double> = .zero
+        /// Last detector-measured court position. Unlike `courtPositionM` this never
+        /// advances during prediction/coasting, so velocity can be estimated from real
+        /// measurement-to-measurement displacement instead of the filter's own
+        /// innovation (which systematically underestimates speed).
+        var lastMeasuredPositionM: SIMD2<Double>
+        var footpointPx: CourtPoint
+        var pixelRect: CGRect
+        var confidence: Double
+        /// Time of the last detector measurement; also the timestamp for
+        /// `lastMeasuredPositionM`.
+        var lastSeenTime: TimeInterval
+        var lastUpdateTime: TimeInterval
+        var missedTicks: Int = 0
+        var isCoasting: Bool = false
+        var trailM: [SIMD2<Double>]
+    }
+
+    private var configuration: Configuration
+    private var tracks: [CourtPlayerSlot: TrackState] = [:]
+    private var consecutiveTwoDetectionTicks = 0
+    private var swapRiskCount = 0
+    /// Ticks left during which snapshots stay flagged `identityUncertain` after a
+    /// lost slot was re-adopted from a spare detection (the slot identity is a
+    /// guess). Sized by `seedTicksRequired`, the existing debounce window.
+    private var identityUncertainTicksRemaining = 0
+    /// Whether the tracker has seeded at least once this session. A first seed has no prior identity
+    /// to confuse; a re-seed after a full dropout guesses which player is which.
+    private var hasSeededBefore = false
+    /// Consecutive ticks a lost slot has seen a spare closer than
+    /// `readoptionSeparationM` to the survivor. A near spare could be a ghost
+    /// duplicate, so it is only re-adopted once it has persisted for
+    /// `seedTicksRequired` ticks (two players genuinely standing close).
+    private var nearReadoptionTicks = 0
+
+    init(configuration: Configuration = Configuration()) {
+        self.configuration = configuration
+    }
+
+    mutating func reset() {
+        tracks.removeAll()
+        consecutiveTwoDetectionTicks = 0
+        swapRiskCount = 0
+        identityUncertainTicksRemaining = 0
+        hasSeededBefore = false
+        nearReadoptionTicks = 0
+    }
+
+    mutating func update(
+        detections: [CourtPlayerDetection],
+        time: TimeInterval,
+        homography: CourtHomography,
+        calibrationQuality: CalibrationQuality = .full
+    ) -> CourtTrackingSnapshot {
+        let candidates = validCandidates(from: detections, homography: homography)
+        var diagnostics = CourtTrackingDiagnostics(
+            validDetectionCount: candidates.count,
+            rejectedDetectionCount: detections.count - candidates.count
+        )
+
+        guard !tracks.isEmpty else {
+            seedIfReady(candidates: candidates, time: time)
+            // A re-seed on this tick is an identity guess; flag its snapshot too (subsequent seeded
+            // ticks keep flagging until the counter drains via the block near the end of update).
+            if identityUncertainTicksRemaining > 0 {
+                diagnostics.identityUncertain = true
+            }
+            return snapshot(time: time, homography: homography, calibrationQuality: calibrationQuality, diagnostics: diagnostics)
+        }
+
+        let predictions = predictedTracks(at: time)
+        let assignments = assign(candidates: candidates, to: predictions, time: time, diagnostics: &diagnostics)
+        var updated: [CourtPlayerSlot: TrackState] = [:]
+
+        for slot in CourtPlayerSlot.allCases {
+            guard let track = predictions[slot] else { continue }
+            if let candidate = assignments[slot] {
+                updated[slot] = update(track, with: candidate, time: time)
+            } else if time - track.lastSeenTime <= configuration.lostAfterSeconds {
+                updated[slot] = coast(track, time: time)
+            }
+        }
+
+        tracks = updated
+        readoptLostSlotIfPossible(candidates: candidates, assignments: assignments, time: time)
+        // The seed debounce counts only consecutive two-candidate ticks observed
+        // while unseeded (see `seedIfReady`); any tick spent on this seeded path
+        // resets it, so a simultaneous total track loss cannot seed instantly.
+        consecutiveTwoDetectionTicks = 0
+        if identityUncertainTicksRemaining > 0 {
+            diagnostics.identityUncertain = true
+            identityUncertainTicksRemaining -= 1
+        }
+        diagnostics.swapRiskCount = swapRiskCount
+        return snapshot(time: time, homography: homography, calibrationQuality: calibrationQuality, diagnostics: diagnostics)
+    }
+
+    private func validCandidates(
+        from detections: [CourtPlayerDetection],
+        homography: CourtHomography
+    ) -> [Candidate] {
+        detections.compactMap { detection -> Candidate? in
+            guard detection.confidence >= configuration.minimumConfidence else { return nil }
+            let courtPosition = homography.courtMeters(forPixel: detection.footpoint)
+            guard isInsideCourtMargin(courtPosition) else { return nil }
+            return Candidate(detection: detection, courtPositionM: courtPosition)
+        }
+        .sorted {
+            if abs($0.courtPositionM.x - $1.courtPositionM.x) > 0.001 {
+                return $0.courtPositionM.x < $1.courtPositionM.x
+            }
+            return $0.detection.confidence > $1.detection.confidence
+        }
+        .prefix(2)
+        .map { $0 }
+    }
+
+    private func isInsideCourtMargin(_ point: SIMD2<Double>) -> Bool {
+        let margin = configuration.outOfCourtMarginM
+        return point.x >= -margin
+            && point.x <= Double(SquashCourtGeometry.courtWidthM) + margin
+            && point.y >= -margin
+            && point.y <= Double(SquashCourtGeometry.courtLengthM) + margin
+    }
+
+    private mutating func seedIfReady(candidates: [Candidate], time: TimeInterval) {
+        guard candidates.count >= 2 else {
+            consecutiveTwoDetectionTicks = 0
+            return
+        }
+
+        consecutiveTwoDetectionTicks += 1
+        guard consecutiveTwoDetectionTicks >= configuration.seedTicksRequired else {
+            return
+        }
+
+        tracks[.player1] = seededTrack(slot: .player1, candidate: candidates[0], time: time)
+        tracks[.player2] = seededTrack(slot: .player2, candidate: candidates[1], time: time)
+        // A re-seed after a previous population is an identity GUESS — a full dropout lost which
+        // player was which and we're re-assigning purely by court-x. Flag the next few snapshots
+        // uncertain, exactly as readoptLostSlotIfPossible does. The first seed of a session has no
+        // prior identity to confuse, so it stays certain.
+        if hasSeededBefore {
+            identityUncertainTicksRemaining = configuration.seedTicksRequired
+        }
+        hasSeededBefore = true
+    }
+
+    private func seededTrack(slot: CourtPlayerSlot, candidate: Candidate, time: TimeInterval) -> TrackState {
+        TrackState(
+            slot: slot,
+            courtPositionM: candidate.courtPositionM,
+            lastMeasuredPositionM: candidate.courtPositionM,
+            footpointPx: candidate.detection.footpoint,
+            pixelRect: candidate.detection.pixelRect,
+            confidence: candidate.detection.confidence,
+            lastSeenTime: time,
+            lastUpdateTime: time,
+            trailM: [candidate.courtPositionM]
+        )
+    }
+
+    private func predictedTracks(at time: TimeInterval) -> [CourtPlayerSlot: TrackState] {
+        Dictionary(uniqueKeysWithValues: tracks.map { slot, track in
+            let dt = max(0, time - track.lastUpdateTime)
+            let decay = exp(-dt / max(configuration.velocityDecayTau, 0.001))
+            var predicted = track
+            // Advance the position with the decayed velocity, but keep the stored
+            // velocity undecayed here: decay is a coasting behavior (applied in
+            // `coast`). A measurement update must blend against the undecayed
+            // estimate, otherwise the filter converges below the true speed.
+            predicted.courtPositionM = track.courtPositionM + track.velocityMPS * decay * dt
+            return (slot, predicted)
+        })
+    }
+
+    /// Chooses the globally optimal injective slot-to-candidate pairing over the
+    /// full (at most 2 slots by 2 candidates) assignment space. Every returned
+    /// pairing has passed the jump gate (`isPlausible`), so a lone detection near
+    /// player 2's prediction goes to player 2 even though player 1 enumerates
+    /// first, and a slot whose pairing fails the gate never consumes a candidate
+    /// that another slot could plausibly use. The 2x2 case keeps the
+    /// ambiguity-margin hysteresis: the identity-preserving (direct) pairing wins
+    /// unless swapping is better by more than the margin.
+    private mutating func assign(
+        candidates: [Candidate],
+        to predictions: [CourtPlayerSlot: TrackState],
+        time: TimeInterval,
+        diagnostics: inout CourtTrackingDiagnostics
+    ) -> [CourtPlayerSlot: Candidate] {
+        guard !candidates.isEmpty else { return [:] }
+
+        let slots = CourtPlayerSlot.allCases.compactMap { predictions[$0] == nil ? nil : $0 }
+        guard !slots.isEmpty else { return [:] }
+
+        if slots.count == 2, candidates.count == 2,
+           let first = predictions[slots[0]], let second = predictions[slots[1]] {
+            let direct = distance(first, candidates[0]) + distance(second, candidates[1])
+            let swapped = distance(first, candidates[1]) + distance(second, candidates[0])
+            let candidateSeparation = simd_length(candidates[0].courtPositionM - candidates[1].courtPositionM)
+            if abs(direct - swapped) <= configuration.ambiguityMarginM
+                || candidateSeparation <= configuration.ambiguityMarginM {
+                diagnostics.identityUncertain = true
+                swapRiskCount += 1
+            }
+            let directPairs: [CourtPlayerSlot: Candidate] = [slots[0]: candidates[0], slots[1]: candidates[1]]
+            let swappedPairs: [CourtPlayerSlot: Candidate] = [slots[0]: candidates[1], slots[1]: candidates[0]]
+            let directPlausible = allPairsPlausible(directPairs, predictions: predictions, time: time)
+            let swappedPlausible = allPairsPlausible(swappedPairs, predictions: predictions, time: time)
+            switch (directPlausible, swappedPlausible) {
+            case (true, true):
+                // Hysteresis: keep identities unless swapping is decisively better.
+                return swapped + configuration.ambiguityMarginM < direct ? swappedPairs : directPairs
+            case (true, false):
+                return directPairs
+            case (false, true):
+                return swappedPairs
+            case (false, false):
+                break // Fall through to the best single gate-passing pair below.
+            }
+        }
+
+        // At most one pairing can be made in every remaining case: a lone
+        // candidate, a lone slot, or a 2x2 in which both full pairings failed the
+        // gate (two disjoint plausible pairs would form a plausible full pairing,
+        // handled above). Exhaustively score every gate-passing pair and take the
+        // cheapest, so the lone candidate reaches whichever slot fits it best.
+        var best: (slot: CourtPlayerSlot, candidate: Candidate, cost: Double)?
+        var plausibleCosts: [Double] = []
+        for slot in slots {
+            guard let track = predictions[slot] else { continue }
+            for candidate in candidates where isPlausible(candidate, for: track, time: time) {
+                let cost = distance(track, candidate)
+                plausibleCosts.append(cost)
+                if cost < (best?.cost ?? .infinity) {
+                    best = (slot, candidate, cost)
+                }
+            }
+        }
+        guard let best else { return [:] }
+        let sortedCosts = plausibleCosts.sorted()
+        if !diagnostics.identityUncertain,
+           sortedCosts.count > 1, sortedCosts[1] - sortedCosts[0] <= configuration.ambiguityMarginM {
+            diagnostics.identityUncertain = true
+            swapRiskCount += 1
+        }
+        return [best.slot: best.candidate]
+    }
+
+    private func allPairsPlausible(
+        _ pairs: [CourtPlayerSlot: Candidate],
+        predictions: [CourtPlayerSlot: TrackState],
+        time: TimeInterval
+    ) -> Bool {
+        pairs.allSatisfy { slot, candidate in
+            guard let track = predictions[slot] else { return false }
+            return isPlausible(candidate, for: track, time: time)
+        }
+    }
+
+    /// Re-seeds a lost slot while the other survives: seeding normally requires an
+    /// empty tracker, so without this a slot that expired mid-rally could never
+    /// come back. A spare (unassigned, in-court) detection at least
+    /// `readoptionSeparationM` from the surviving track is adopted immediately as
+    /// the missing player. A spare closer than that could be a ghost duplicate of
+    /// the survivor, so it is only adopted once it has persisted for
+    /// `seedTicksRequired` consecutive ticks (two players genuinely standing
+    /// close). Either way the identity is a guess, so snapshots are flagged
+    /// uncertain for the next `seedTicksRequired` ticks.
+    private mutating func readoptLostSlotIfPossible(
+        candidates: [Candidate],
+        assignments: [CourtPlayerSlot: Candidate],
+        time: TimeInterval
+    ) {
+        guard tracks.count == 1,
+              let survivor = tracks.values.first,
+              let missingSlot = CourtPlayerSlot.allCases.first(where: { tracks[$0] == nil }) else {
+            nearReadoptionTicks = 0
+            return
+        }
+        let assignedIDs = Set(assignments.values.map(\.detection.id))
+        let spares = candidates.filter { !assignedIDs.contains($0.detection.id) }
+
+        // A well-separated spare is unambiguously the other player — adopt at once.
+        if let farSpare = spares
+            .filter({ simd_length($0.courtPositionM - survivor.courtPositionM) >= configuration.readoptionSeparationM })
+            .max(by: { $0.detection.confidence < $1.detection.confidence }) {
+            nearReadoptionTicks = 0
+            readopt(farSpare, into: missingSlot, time: time)
+            return
+        }
+
+        // Otherwise only a near spare exists. Debounce it: require persistence
+        // across `seedTicksRequired` ticks before trusting it as a second player.
+        guard let nearSpare = spares.max(by: { $0.detection.confidence < $1.detection.confidence }) else {
+            nearReadoptionTicks = 0
+            return
+        }
+        nearReadoptionTicks += 1
+        guard nearReadoptionTicks >= configuration.seedTicksRequired else { return }
+        nearReadoptionTicks = 0
+        readopt(nearSpare, into: missingSlot, time: time)
+    }
+
+    private mutating func readopt(_ spare: Candidate, into slot: CourtPlayerSlot, time: TimeInterval) {
+        tracks[slot] = seededTrack(slot: slot, candidate: spare, time: time)
+        identityUncertainTicksRemaining = configuration.seedTicksRequired
+    }
+
+    private func distance(_ track: TrackState, _ candidate: Candidate) -> Double {
+        simd_length(track.courtPositionM - candidate.courtPositionM)
+    }
+
+    private func isPlausible(_ candidate: Candidate, for track: TrackState, time: TimeInterval) -> Bool {
+        let dt = max(0, time - track.lastUpdateTime)
+        let gate = configuration.maxSpeedMPS * dt
+            + configuration.baseJumpGateM
+            + Double(track.missedTicks) * configuration.missedTickGateWideningM
+        return distance(track, candidate) <= gate
+    }
+
+    private func update(_ track: TrackState, with candidate: Candidate, time: TimeInterval) -> TrackState {
+        // Velocity is measured as displacement between consecutive MEASUREMENTS
+        // (`lastMeasuredPositionM` at `lastSeenTime`), never against the advanced
+        // prediction: differencing against the prediction measures the innovation
+        // and converges to a fraction of the true speed.
+        let dt = time - track.lastSeenTime
+        let alpha = min(max(configuration.velocityEmaAlpha, 0), 1)
+        var velocity = track.velocityMPS
+        if dt > 0.001 {
+            let measuredVelocity = (candidate.courtPositionM - track.lastMeasuredPositionM) / dt
+            velocity = track.velocityMPS * (1 - alpha) + measuredVelocity * alpha
+        }
+        var updated = track
+        updated.courtPositionM = candidate.courtPositionM
+        updated.lastMeasuredPositionM = candidate.courtPositionM
+        updated.velocityMPS = velocity
+        updated.footpointPx = candidate.detection.footpoint
+        updated.pixelRect = candidate.detection.pixelRect
+        updated.confidence = candidate.detection.confidence
+        updated.lastSeenTime = time
+        updated.lastUpdateTime = time
+        updated.missedTicks = 0
+        updated.isCoasting = false
+        updated.trailM = appendedTrail(track.trailM, candidate.courtPositionM)
+        return updated
+    }
+
+    private func coast(_ track: TrackState, time: TimeInterval) -> TrackState {
+        let dt = max(0, time - track.lastUpdateTime)
+        let decay = exp(-dt / max(configuration.velocityDecayTau, 0.001))
+        var updated = track
+        updated.velocityMPS = track.velocityMPS * decay
+        updated.lastUpdateTime = time
+        updated.missedTicks += 1
+        updated.isCoasting = true
+        updated.trailM = appendedTrail(track.trailM, track.courtPositionM)
+        return updated
+    }
+
+    private func appendedTrail(_ trail: [SIMD2<Double>], _ point: SIMD2<Double>) -> [SIMD2<Double>] {
+        var updated = trail
+        if updated.last.map({ simd_length($0 - point) > 0.03 }) ?? true {
+            updated.append(point)
+        }
+        if updated.count > configuration.maxTrailPoints {
+            updated.removeFirst(updated.count - configuration.maxTrailPoints)
+        }
+        return updated
+    }
+
+    private func snapshot(
+        time: TimeInterval,
+        homography: CourtHomography,
+        calibrationQuality: CalibrationQuality,
+        diagnostics: CourtTrackingDiagnostics
+    ) -> CourtTrackingSnapshot {
+        let players = CourtPlayerSlot.allCases.compactMap { slot -> CourtTrackedPlayer? in
+            guard let track = tracks[slot] else { return nil }
+            let t = SIMD2<Double>(
+                Double(SquashCourtGeometry.tPointM.x),
+                Double(SquashCourtGeometry.tPointM.y)
+            )
+            return CourtTrackedPlayer(
+                slot: slot,
+                courtPositionM: track.courtPositionM,
+                footpointPx: track.footpointPx,
+                pixelRect: track.pixelRect,
+                confidence: track.confidence,
+                isCoasting: track.isCoasting,
+                missedTicks: track.missedTicks,
+                trailM: track.trailM,
+                tDistanceM: simd_length(track.courtPositionM - t)
+            )
+        }
+        return CourtTrackingSnapshot(
+            time: time,
+            homography: homography,
+            calibrationQuality: calibrationQuality,
+            players: players,
+            diagnostics: diagnostics
+        )
+    }
+}

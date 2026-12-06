@@ -1,0 +1,10 @@
+[
+  { "signal_id": "returnToT", "family": "court",
+    "benchmark": { "good": 1.2, "tolerance": 0.8, "direction": "lower" },
+    "unit": "seconds", "primary_concept_id": "return-through-the-middle",
+    "alternate_concept_ids": [], "weight": 1.0 },
+  { "signal_id": "tControl", "family": "court",
+    "benchmark": { "good": 0.5, "tolerance": 0.3, "direction": "higher" },
+    "unit": "fraction", "primary_concept_id": "control-the-t",
+    "alternate_concept_ids": [], "weight": 1.0 }
+]

@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Build the app and run its unit tests on a simulator, then print the counts.
+# Usage: scripts/test-ios [simulator name]   (default: iPhone 17 Pro)
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+SIM="${1:-iPhone 17 Pro}"
+DD="${RALLYIQ_DERIVED_DATA:-${TMPDIR:-/tmp}/rallyiq-dd}"
+LOG="$DD/test.log"
+mkdir -p "$DD"
+rm -rf "$DD/Logs/Test"
+status=0
+xcodebuild test -project RallyIQ.xcodeproj -scheme RallyIQ \
+  -destination "platform=iOS Simulator,name=$SIM" -derivedDataPath "$DD" >"$LOG" 2>&1 || status=$?
+RESULT=$(ls -td "$DD"/Logs/Test/*.xcresult 2>/dev/null | head -1 || true)
+if [ -z "$RESULT" ]; then
+  grep -E "error:" "$LOG" | sort -u | head -40 || true
+  echo "No test results; build failed (exit $status). Full log: $LOG"
+  exit 1
+fi
+xcrun xcresulttool get test-results summary --path "$RESULT" > "$DD/summary.json"
+python3 - "$DD/summary.json" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1]))
+print(f"{d['result']}: {d['passedTests']}/{d['totalTestCount']} passed, {d['failedTests']} failed, {d['skippedTests']} skipped")
+for f in d.get("testFailures", []):
+    print("FAIL", f.get("testIdentifierString"), "-", f.get("failureText", "")[:200])
+PY
+exit "$status"

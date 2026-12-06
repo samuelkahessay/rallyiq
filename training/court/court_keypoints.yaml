@@ -1,0 +1,28 @@
+# Court keypoint dataset (YOLO-pose label layout). One "court" instance, 10 keypoints.
+#
+# The keypoint order below is the FROZEN channel contract: it MUST byte-match
+#   VisionCourtKeypointDetector.landmarkOrder  (RallyIQ/Services/CourtKeypointDetector.swift)
+# and the order bootstrap_from_calibrations.py writes. A reorder silently maps e.g.
+# t_point -> front_right and corrupts every label. Do NOT sort or "tidy" this list.
+#
+# The court is chiral (under the fixed front-wall framing the left/right service boxes are
+# not mirror-equivalent), so flip_idx is the identity — do NOT enable horizontal-flip
+# augmentation that would swap left/right keypoints during training.
+
+path: dataset_court_all
+train: images/train
+val: images/val
+
+kpt_shape: [10, 3]          # 10 keypoints, (x, y, visibility)
+flip_idx: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+
+names:
+  0: court
+
+# Channel order (index -> landmark), the geometric order
+# (NOT CalibrationLandmark source order, which is alphabetical):
+#   0 front_left           1 front_right
+#   2 short_left_wall      3 short_left_outer
+#   4 t_point              5 short_right_outer
+#   6 short_right_wall     7 service_left_rear
+#   8 service_center_rear  9 service_right_rear

@@ -1,0 +1,10 @@
+// Signing for the official RallyIQ build.
+// To build under your own Apple team, create Config/Signing.local.xcconfig
+// (git-ignored) and set your own values, for example:
+//   RALLYIQ_TEAM = ABCDE12345
+//   RALLYIQ_BUNDLE_ID = com.example.rallyiq
+// The iCloud container follows the bundle ID: iCloud.$(RALLYIQ_BUNDLE_ID).
+RALLYIQ_TEAM = 9XWM5T8A87
+RALLYIQ_BUNDLE_ID = dev.skahessay.rallyiq
+
+#include? "Signing.local.xcconfig"

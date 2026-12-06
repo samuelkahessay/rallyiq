@@ -1,0 +1,51 @@
+# RallyIQ
+
+RallyIQ is an iPhone app for squash players who record their own matches. You prop the phone up behind the back wall and record. The goal is for RallyIQ to track both players on the phone while you play and show a review when you stop.
+
+Everything runs on the iPhone. RallyIQ has no server and no accounts, and your video never leaves the phone.
+
+## Status
+
+RallyIQ is not on the App Store yet. The current build has these limitations:
+
+- Court Lock is manual. After recording, you tap 10 court floor landmarks on a paused frame. The automatic court model is being retrained under a permissive license.
+- Movement stats (distance from the T, return to the T, court coverage) are measured only while Court Lock holds during recording. Because Court Lock is manual for now, this build records and calibrates Sessions but does not produce movement stats.
+- Swing Studio works: it detects your swings live and gives spoken Cues.
+- Rally detection, scoring, and ball tracking are not built yet.
+
+The plan, in order:
+
+1. Build an evaluation set from courts that the models never train on.
+2. Retrain the court keypoint model so that Court Lock is automatic.
+3. Run Live Analysis for a full 45-minute match on an iPhone 15 Pro without throttling.
+4. Detect Rallies, Serves, and the Score.
+5. Build the Replay and the Findings.
+6. Release on the App Store.
+
+## What is in this repository
+
+| Path | Contents |
+|---|---|
+| `RallyIQ/` | The SwiftUI app: capture, on-device vision, Sessions, Swing Studio |
+| `RallyIQTests/` | Unit tests |
+| `Packages/SyncKit/` | iCloud sync for Sessions and Swing Studio data |
+| `training/` | Python tools that build training data for the on-device models |
+| `docs/adr/` | Architecture decisions and the reasons for them |
+| `GLOSSARY.md` | The domain terms used in code and in the app |
+
+## Build and test
+
+You need Xcode 27 or later. The app targets iOS 26.
+
+```sh
+open RallyIQ.xcodeproj         # set your own signing team to run on a device
+scripts/test-ios               # build and run the unit tests on a simulator
+```
+
+## Contributing
+
+Read `CONTRIBUTING.md`. Footage contributions follow the data policy in `docs/adr/0006-data-sourcing.md`.
+
+## License
+
+The code is Apache-2.0 (see `LICENSE`). The RallyIQ name and icon are not covered by the license (see `TRADEMARKS.md`).

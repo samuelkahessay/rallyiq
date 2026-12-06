@@ -1,0 +1,29 @@
+.DS_Store
+DerivedData/
+.venv*/
+__pycache__/
+.pytest_cache/
+*.egg-info/
+.build/
+.swiftpm/
+*.xcuserstate
+*.xcworkspace/xcuserdata/
+*.xcodeproj/xcuserdata/
+*.xcresult
+*.ipa
+*.dSYM
+*.mov
+*.MOV
+*.mp4
+*.m4v
+data/
+# ...but never ignore CoreML .mlpackage internals (Data/ dir matches `data/`
+# case-insensitively on macOS, which silently drops model.mlmodel + weights).
+!RallyIQ/Resources/**/Data/
+!RallyIQ/Resources/**/Data/**
+build/
+.playwright-mcp/
+.claude/
+
+Config/Signing.local.xcconfig
+training/court/processed_videos.jsonl

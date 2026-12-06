@@ -1,0 +1,34 @@
+[
+  {
+    "id": "control-the-t",
+    "title": "Own the T",
+    "category": "positioning",
+    "level": "foundation",
+    "core_idea": "The T is the spot on court that is closest to all four corners. The player who spends more of the rally near it reaches more balls with less effort.",
+    "why_it_matters": "Every step you spend away from the T is a step you have to make up on your opponent's next shot. The player who stays closer to the T usually wins the rally, even with weaker shots.",
+    "when_to_use": [
+      "Between every pair of shots in a rally",
+      "After a shot that pushes your opponent into a back corner",
+      "When rallies feel rushed and you keep arriving late"
+    ],
+    "common_mistake": "Watching your own shot land instead of moving, so you are still near the side wall when your opponent hits.",
+    "court_example": "You hit a good length into the back left. Before it reaches the back wall, you are already standing just behind the T, facing the front wall.",
+    "one_cue": "Hit, then home."
+  },
+  {
+    "id": "return-through-the-middle",
+    "title": "Recover Through the Middle",
+    "category": "movement",
+    "level": "foundation",
+    "core_idea": "After a shot from a corner, move back towards the T on a diagonal through the middle of the court, not by backing up along the side wall.",
+    "why_it_matters": "A diagonal path is shorter and leaves you facing the front wall, ready to move to either side. Backing out along the wall leaves you late and off balance.",
+    "when_to_use": [
+      "After retrieving a ball from a back corner",
+      "After a lunge to the front",
+      "Whenever you find yourself moving along a side wall"
+    ],
+    "common_mistake": "Backing straight out of the corner and ending up beside or behind the T instead of on it.",
+    "court_example": "You lunge to the front right to play a drop. Push back off your front foot and step diagonally towards the T, keeping your chest towards the front wall.",
+    "one_cue": "Diagonal back."
+  }
+]

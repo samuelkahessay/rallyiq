@@ -1,0 +1,1022 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		000000000000000000000020 /* RallyIQApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000030 /* RallyIQApp.swift */; };
+		000000000000000000000021 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000031 /* ContentView.swift */; };
+		000000000000000000000026 /* AnalysisModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000035 /* AnalysisModels.swift */; };
+		000000000000000000000029 /* SessionLibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000038 /* SessionLibraryView.swift */; };
+		00000000000000000000002A /* LocalSessionRepositoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000039 /* LocalSessionRepositoryTests.swift */; };
+		00000000000000000000002B /* RallySession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000003A /* RallySession.swift */; };
+		00000000000000000000002C /* LocalSessionRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000003B /* LocalSessionRepository.swift */; };
+		00000000000000000000002D /* SessionLibraryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000003C /* SessionLibraryStore.swift */; };
+		000000000000000000000050 /* CalibrationDraftTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000051 /* CalibrationDraftTests.swift */; };
+		000000000000000000000052 /* CalibrationDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000053 /* CalibrationDraft.swift */; };
+		000000000000000000000054 /* CalibrationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000055 /* CalibrationView.swift */; };
+		00000000000000000000005C /* SessionDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000005D /* SessionDetailView.swift */; };
+		00000000000000000000005E /* SessionLibraryStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000005F /* SessionLibraryStoreTests.swift */; };
+		000000000000000000000060 /* LiveCourtCaptureView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000061 /* LiveCourtCaptureView.swift */; };
+		000000000000000000000062 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000063 /* Assets.xcassets */; };
+		000000000000000000000069 /* SquashCourtGeometryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000068 /* SquashCourtGeometryTests.swift */; };
+		00000000000000000000006B /* SquashCourtGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000006A /* SquashCourtGeometry.swift */; };
+		000000000000000000000075 /* CourtCaptureContainerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000074 /* CourtCaptureContainerView.swift */; };
+		0000000000000000000000D8 /* SessionTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0000000000000000000000DA /* SessionTabView.swift */; };
+		0000000000000000000000DC /* ConceptTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0000000000000000000000E8 /* ConceptTests.swift */; };
+		0000000000000000000000DD /* ConceptModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0000000000000000000000E9 /* ConceptModels.swift */; };
+		0000000000000000000000DE /* ConceptLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0000000000000000000000EA /* ConceptLoader.swift */; };
+		0000000000000000000000E2 /* coaching_concepts.json in Resources */ = {isa = PBXBuildFile; fileRef = 0000000000000000000000EE /* coaching_concepts.json */; };
+		0000000000000000000000E3 /* coaching_concepts.json in Resources */ = {isa = PBXBuildFile; fileRef = 0000000000000000000000EE /* coaching_concepts.json */; };
+		0000000000000000000000F2 /* CourtHomography.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0000000000000000000000F3 /* CourtHomography.swift */; };
+		0000000000000000000000F4 /* CourtHomographyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0000000000000000000000F5 /* CourtHomographyTests.swift */; };
+		0000000000000000000000F6 /* CourtOverlayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0000000000000000000000F7 /* CourtOverlayView.swift */; };
+		0000000000000000000000F9 /* CourtReviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0000000000000000000000F8 /* CourtReviewView.swift */; };
+		09DE23057EA8042C3B0370F6 /* ConceptResolverTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3BF031920FEA2BACF272E268 /* ConceptResolverTests.swift */; };
+		0BF1FF23DEFF4BA3A81DCDF0 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FFF516B41E6E4B66BDE3F8AB /* SettingsView.swift */; };
+		11B17FE21F5949B2A52DD1EA /* ConceptCatalogTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 293E4E0F19D44E7BB375DEEA /* ConceptCatalogTests.swift */; };
+		1207A7C2E2CB483EBABE8EC6 /* SyntheticSwingFactory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05D03E98D3FC47AF948B532D /* SyntheticSwingFactory.swift */; };
+		212444F9E7164B1BABDEA8A7 /* SyncMapping.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA66309FFFE4415B99FD29CB /* SyncMapping.swift */; };
+		262B54F8680F469EAA7A4649 /* CueGovernorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A4632B41A2645B6BD498C42 /* CueGovernorTests.swift */; };
+		30743A3DDF7B4EDCA7F3CD23 /* SyncSidecarTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D40D10587F22467AB5F150BD /* SyncSidecarTests.swift */; };
+		3104E351F347E172F3AD3BCE /* CourtFindingAssemblerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 38A8239CCE2760AC347D5C03 /* CourtFindingAssemblerTests.swift */; };
+		339BD507773E423B9146312A /* CueGovernor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 64A89FB5524B465F8D18B34C /* CueGovernor.swift */; };
+		370B13CA05B747549DB3EC42 /* SwingCoach.swift in Sources */ = {isa = PBXBuildFile; fileRef = D499868DD4DC4472A2B91F26 /* SwingCoach.swift */; };
+		37F0DF8FC1C3B40AEA43FB82 /* FindingRankerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03E78D81C16A0067B2C72C10 /* FindingRankerTests.swift */; };
+		3C7216EBAD404047984AB1F4 /* SwingMetricsCalculator.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC17A8B9DB864D42ACE5BC5C /* SwingMetricsCalculator.swift */; };
+		3CC3688423FD4629A1E9DBCE /* SwingDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2651770D73C41E3B341C8E1 /* SwingDetector.swift */; };
+		3D5FA2259A44463D8F45B7C4 /* SwingMetricsCalculatorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 963B1BF8F82A468A8A8F7EAA /* SwingMetricsCalculatorTests.swift */; };
+		3D751115B5727B08DB8B8716 /* DeviationScorerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33DA094F1876AC26407C3416 /* DeviationScorerTests.swift */; };
+		43B489470C944F2BA463B27D /* MotionPitchMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7318BDEFEF9C4793BD11597A /* MotionPitchMonitor.swift */; };
+		472328BC5EFE01774CA6386C /* CourtReviewReportFindingsCodableTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BFB40C42299F64A96D496EC7 /* CourtReviewReportFindingsCodableTests.swift */; };
+		4893C4576D8D69511CB6F476 /* RuntimeLoopGoldenTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2A45162B78989E80076556D /* RuntimeLoopGoldenTests.swift */; };
+		4B04536E75E5568D5ACE5BF5 /* SignalConceptRulesValidationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00A71719A1BD834203C670F0 /* SignalConceptRulesValidationTests.swift */; };
+		5DD17365577C4B44825763E5 /* SwingReplayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 154C89EAAF5D4F839457E2C0 /* SwingReplayView.swift */; };
+		601B6A62C774225B226698A6 /* SyncKit in Frameworks */ = {isa = PBXBuildFile; productRef = A2486C924B7DD8DBDDB98946 /* SyncKit */; };
+		68F7D02192034E25AB978718 /* SwingSkeletonOverlayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B62CBC91525E417EADD46A0B /* SwingSkeletonOverlayView.swift */; };
+		6EA27B86D6DD4DDDBB3B9858 /* PoseHistoryBuffer.swift in Sources */ = {isa = PBXBuildFile; fileRef = B13B0DA3CA8246B087E377D5 /* PoseHistoryBuffer.swift */; };
+		731B6B679B13880379B9FFAD /* DeviationScorer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 041BE9709DF19768C4842313 /* DeviationScorer.swift */; };
+		780463D4B1D54F5193CC61A5 /* TemplateSwingCoachTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B92A496216F47858627B1C9 /* TemplateSwingCoachTests.swift */; };
+		7AA91C0E73B44F40AD53D002 /* RallyIQCourtComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7AA91C0E73B44F40AD53D001 /* RallyIQCourtComponents.swift */; };
+		7EC6F74B159441FFACCEDE07 /* SwingStudioRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5ACF73A83ED84637B3E3CE29 /* SwingStudioRepository.swift */; };
+		800FEC870BA64167999ADBB7 /* RallyIQSyncStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4962C84F71FF4F3AA6861EF9 /* RallyIQSyncStore.swift */; };
+		838A884B5EB9938FAA915F96 /* SignalConceptRules.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9919637DB05323076B52B1FE /* SignalConceptRules.swift */; };
+		8611339B87204B71C0F88DBF /* FindingRanker.swift in Sources */ = {isa = PBXBuildFile; fileRef = C48960617DF7D88311878E62 /* FindingRanker.swift */; };
+		87C24AF5B8B84C7CA9B1D441 /* RallyIQTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0FC608D3118047989835E0F2 /* RallyIQTheme.swift */; };
+		90BCBABA8C8C407DBDB98E14 /* SyncSidecar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 260C4DC180344FA3B0C66F86 /* SyncSidecar.swift */; };
+		9B5923F51E6245F79061DB21 /* SwingStudioRepositoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4ED524857B3A4AE2AA7C4CB6 /* SwingStudioRepositoryTests.swift */; };
+		9C0984BEE6D9476090DE2FC6 /* SwingStudioViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B846FCA06454E999E97ABC2 /* SwingStudioViewModel.swift */; };
+		9D203AB14B59EB46ED92045E /* CourtSignalExtractor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00C655A044E2625B2F33E091 /* CourtSignalExtractor.swift */; };
+		A1B2C3D4E5F60718293A4B5C /* SyncMarker.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5B4A3928170F6E5D4C3B2A1 /* SyncMarker.swift */; };
+		A569B2C22975CBA5574FF24F /* SwingStudioTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B7C9A1E7F9D6064E7A52442 /* SwingStudioTabView.swift */; };
+		A702D96B6B3B4645B2467F82 /* SwingAnalysisEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB24212AF63141A6BFCE48D2 /* SwingAnalysisEngine.swift */; };
+		A8895F535D0C48A298E3A089 /* CameraPitchClassifierTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6DE7B7CF5CFB465AB9EAAB8C /* CameraPitchClassifierTests.swift */; };
+		A8FCF7C9204B48B69986C8D2 /* SwingDetectorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF3F6A2316514C01A53D703E /* SwingDetectorTests.swift */; };
+		AA50891305C84BB39B8AC172 /* RallyIQSyncStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04AA901A1C9942049223065F /* RallyIQSyncStoreTests.swift */; };
+		AEFDFC121B174218986ED715 /* SwingStudioSummaryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A55205DAD4404FB78A6D6AF5 /* SwingStudioSummaryView.swift */; };
+		B2C3D4E5F6071829304A5B6C /* StoreSyncMarkingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D6C5B4A392817F6E5D4C3B2B /* StoreSyncMarkingTests.swift */; };
+		B7AAA508C17646BBB5143C2E /* SwingStudioView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6CDD704A2D54AFD810C23E3 /* SwingStudioView.swift */; };
+		BB11CC22DD33EE44FF556600 /* TestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA01BB02CC03DD04EE05FF06 /* TestSupport.swift */; };
+		BFDE86A483C1E15A26345BD9 /* signal_concept_rules.json in Resources */ = {isa = PBXBuildFile; fileRef = 5E45707E55CD4DD6AA59C64E /* signal_concept_rules.json */; };
+		CD082B1D797344ACA3912E87 /* SwingStudioStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 788655C809524289A4D09A87 /* SwingStudioStore.swift */; };
+		D0AA95F3E62E4A2CBCD55756 /* SpeechCueSpeaker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0EEE98B5430F437382836EA6 /* SpeechCueSpeaker.swift */; };
+		D1CA736B74A74C3E9522BFDC /* VisionPoseEstimator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76A6F2D7D23E4B598FB56258 /* VisionPoseEstimator.swift */; };
+		D4F78426F8EB41A79331F13F /* AccountChangeDataManagerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E5352A97D45489BB067C07B /* AccountChangeDataManagerTests.swift */; };
+		DDDCA8E6688B4EA38C5973A8 /* CameraPitchClassifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B7674B9F4654A9AAB6627B4 /* CameraPitchClassifier.swift */; };
+		E3F7FCDA4103B92F707CF51A /* ConceptCardSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0378BD7C4DBC22187F836B46 /* ConceptCardSheet.swift */; };
+		EA19AE0D5926BBCEE823FB2B /* CourtFindingAssembler.swift in Sources */ = {isa = PBXBuildFile; fileRef = DDF9DD4EDA92905008990640 /* CourtFindingAssembler.swift */; };
+		EB2CFFAC877349049DE0CE2C /* SwingStudioStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B15872825E0462AB83697AC /* SwingStudioStoreTests.swift */; };
+		EE6E67D64486494486C76BBD /* SwingSessionRecordingWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA411113B348418B9B7B9394 /* SwingSessionRecordingWriter.swift */; };
+		F362ABEE326647F493AB3F18 /* SwingStudioModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDABC63CD6194453862D4636 /* SwingStudioModels.swift */; };
+		F62C587ED85586C79966FA91 /* ConceptResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = E2266934EE36870AA25D62C6 /* ConceptResolver.swift */; };
+		F8B53462547945F4A3D6173E /* SwingClassifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = E368D012F3EB404EBE55B296 /* SwingClassifier.swift */; };
+		F922A14BBCB77947D9E11F35 /* RuntimeLoopModelsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2361808297A75AC3E10F1162 /* RuntimeLoopModelsTests.swift */; };
+		FACECAFE0006D23E4B598F06 /* CourtKeypointDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = FACECAFE0005D23E4B598F05 /* CourtKeypointDetector.swift */; };
+		FACECAFE0008D23E4B598F08 /* CourtCalibrator.swift in Sources */ = {isa = PBXBuildFile; fileRef = FACECAFE0007D23E4B598F07 /* CourtCalibrator.swift */; };
+		FACECAFE000AD23E4B598F0A /* CourtCalibratorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FACECAFE0009D23E4B598F09 /* CourtCalibratorTests.swift */; };
+		FACECAFE000CD23E4B598F0C /* CourtKeypointDetectorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FACECAFE000BD23E4B598F0B /* CourtKeypointDetectorTests.swift */; };
+		FACECAFE0010D23E4B598F10 /* CourtAutoCalibrationFeed.swift in Sources */ = {isa = PBXBuildFile; fileRef = FACECAFE000FD23E4B598F0F /* CourtAutoCalibrationFeed.swift */; };
+		FACECAFE0012D23E4B598F12 /* CourtAutoCalibrationFeedTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FACECAFE0011D23E4B598F11 /* CourtAutoCalibrationFeedTests.swift */; };
+		FACECAFE0014D23E4B598F14 /* CourtPlayerDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = FACECAFE0013D23E4B598F13 /* CourtPlayerDetector.swift */; };
+		FACECAFE0016D23E4B598F16 /* CourtPlayerDetectorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FACECAFE0015D23E4B598F15 /* CourtPlayerDetectorTests.swift */; };
+		FACECAFE0018D23E4B598F18 /* CourtPlayerTrackerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FACECAFE0017D23E4B598F17 /* CourtPlayerTrackerTests.swift */; };
+		FACECAFE001AD23E4B598F1A /* CourtTrackingModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = FACECAFE0019D23E4B598F19 /* CourtTrackingModels.swift */; };
+		FACECAFE001CD23E4B598F1C /* CourtPlayerTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = FACECAFE001BD23E4B598F1B /* CourtPlayerTracker.swift */; };
+		FACECAFE001ED23E4B598F1E /* CourtTrackingEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = FACECAFE001DD23E4B598F1D /* CourtTrackingEngine.swift */; };
+		FACECAFE0020D23E4B598F20 /* CourtPlayersOverlayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FACECAFE001FD23E4B598F1F /* CourtPlayersOverlayView.swift */; };
+		FACECAFE0022D23E4B598F22 /* CourtMobilityMetricsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FACECAFE0021D23E4B598F21 /* CourtMobilityMetricsTests.swift */; };
+		FACECAFE0024D23E4B598F24 /* CourtMobilityMetrics.swift in Sources */ = {isa = PBXBuildFile; fileRef = FACECAFE0023D23E4B598F23 /* CourtMobilityMetrics.swift */; };
+		FACECAFE0026D23E4B598F26 /* CameraFrame.swift in Sources */ = {isa = PBXBuildFile; fileRef = FACECAFE0025D23E4B598F25 /* CameraFrame.swift */; };
+		FACECAFE0028D23E4B598F28 /* LiveOverlayProjection.swift in Sources */ = {isa = PBXBuildFile; fileRef = FACECAFE0027D23E4B598F27 /* LiveOverlayProjection.swift */; };
+		FACECAFE002AD23E4B598F2A /* ThermalCadence.swift in Sources */ = {isa = PBXBuildFile; fileRef = FACECAFE0029D23E4B598F29 /* ThermalCadence.swift */; };
+		FACECAFE002CD23E4B598F2C /* CoreMLModelLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = FACECAFE002BD23E4B598F2B /* CoreMLModelLoader.swift */; };
+		FACECAFE002ED23E4B598F2E /* ThermalCadenceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FACECAFE002DD23E4B598F2D /* ThermalCadenceTests.swift */; };
+		FACECAFE0030D23E4B598F30 /* CaptureProfile.swift in Sources */ = {isa = PBXBuildFile; fileRef = FACECAFE002FD23E4B598F2F /* CaptureProfile.swift */; };
+		FACECAFE0032D23E4B598F32 /* LiveCamera.swift in Sources */ = {isa = PBXBuildFile; fileRef = FACECAFE0031D23E4B598F31 /* LiveCamera.swift */; };
+		FACECAFE0034D23E4B598F34 /* CaptureProfileTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FACECAFE0033D23E4B598F33 /* CaptureProfileTests.swift */; };
+		FACECAFE0036D23E4B598F36 /* FrameDistributor.swift in Sources */ = {isa = PBXBuildFile; fileRef = FACECAFE0035D23E4B598F35 /* FrameDistributor.swift */; };
+		FACECAFE0038D23E4B598F38 /* FrameDistributorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FACECAFE0037D23E4B598F37 /* FrameDistributorTests.swift */; };
+		FACECAFE003AD23E4B598F3A /* LiveVisionEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = FACECAFE0039D23E4B598F39 /* LiveVisionEngine.swift */; };
+		FACECAFE003CD23E4B598F3C /* LiveVisionState.swift in Sources */ = {isa = PBXBuildFile; fileRef = FACECAFE003BD23E4B598F3B /* LiveVisionState.swift */; };
+		FACECAFE003ED23E4B598F3E /* CoachingDirector.swift in Sources */ = {isa = PBXBuildFile; fileRef = FACECAFE003DD23E4B598F3D /* CoachingDirector.swift */; };
+		FACECAFE0040D23E4B598F40 /* MetricConceptMap.swift in Sources */ = {isa = PBXBuildFile; fileRef = FACECAFE003FD23E4B598F3F /* MetricConceptMap.swift */; };
+		FACECAFE0042D23E4B598F42 /* CoachingDirectorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FACECAFE0041D23E4B598F41 /* CoachingDirectorTests.swift */; };
+		FACECAFE0044D23E4B598F44 /* MetricConceptMapTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FACECAFE0043D23E4B598F43 /* MetricConceptMapTests.swift */; };
+		FB036854289F5CD592AD4962 /* RuntimeLoopModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89AA34E94DCF517DDB34E586 /* RuntimeLoopModels.swift */; };
+		FEFAD4D91DA33A3836C3CBC5 /* CourtSignalExtractorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 855A1C2DBC4B1A617BD081EE /* CourtSignalExtractorTests.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		000000000000000000000019 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 000000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 000000000000000000000010;
+			remoteInfo = RallyIQ;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		00000000000000000000001A /* RallyIQ.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = RallyIQ.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		00000000000000000000001B /* RallyIQTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = RallyIQTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		000000000000000000000030 /* RallyIQApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RallyIQApp.swift; sourceTree = "<group>"; };
+		000000000000000000000031 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		000000000000000000000035 /* AnalysisModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalysisModels.swift; sourceTree = "<group>"; };
+		000000000000000000000038 /* SessionLibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionLibraryView.swift; sourceTree = "<group>"; };
+		000000000000000000000039 /* LocalSessionRepositoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalSessionRepositoryTests.swift; sourceTree = "<group>"; };
+		00000000000000000000003A /* RallySession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RallySession.swift; sourceTree = "<group>"; };
+		00000000000000000000003B /* LocalSessionRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalSessionRepository.swift; sourceTree = "<group>"; };
+		00000000000000000000003C /* SessionLibraryStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionLibraryStore.swift; sourceTree = "<group>"; };
+		000000000000000000000051 /* CalibrationDraftTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalibrationDraftTests.swift; sourceTree = "<group>"; };
+		000000000000000000000053 /* CalibrationDraft.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalibrationDraft.swift; sourceTree = "<group>"; };
+		000000000000000000000055 /* CalibrationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalibrationView.swift; sourceTree = "<group>"; };
+		00000000000000000000005D /* SessionDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionDetailView.swift; sourceTree = "<group>"; };
+		00000000000000000000005F /* SessionLibraryStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionLibraryStoreTests.swift; sourceTree = "<group>"; };
+		000000000000000000000061 /* LiveCourtCaptureView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveCourtCaptureView.swift; sourceTree = "<group>"; };
+		000000000000000000000063 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		000000000000000000000068 /* SquashCourtGeometryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SquashCourtGeometryTests.swift; sourceTree = "<group>"; };
+		00000000000000000000006A /* SquashCourtGeometry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SquashCourtGeometry.swift; sourceTree = "<group>"; };
+		000000000000000000000074 /* CourtCaptureContainerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CourtCaptureContainerView.swift; sourceTree = "<group>"; };
+		0000000000000000000000DA /* SessionTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionTabView.swift; sourceTree = "<group>"; };
+		0000000000000000000000E8 /* ConceptTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConceptTests.swift; sourceTree = "<group>"; };
+		0000000000000000000000E9 /* ConceptModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConceptModels.swift; sourceTree = "<group>"; };
+		0000000000000000000000EA /* ConceptLoader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConceptLoader.swift; sourceTree = "<group>"; };
+		0000000000000000000000EE /* coaching_concepts.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = coaching_concepts.json; sourceTree = "<group>"; };
+		0000000000000000000000F3 /* CourtHomography.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CourtHomography.swift; sourceTree = "<group>"; };
+		0000000000000000000000F5 /* CourtHomographyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CourtHomographyTests.swift; sourceTree = "<group>"; };
+		0000000000000000000000F7 /* CourtOverlayView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CourtOverlayView.swift; sourceTree = "<group>"; };
+		0000000000000000000000F8 /* CourtReviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CourtReviewView.swift; sourceTree = "<group>"; };
+		00A71719A1BD834203C670F0 /* SignalConceptRulesValidationTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SignalConceptRulesValidationTests.swift; path = RuntimeLoop/SignalConceptRulesValidationTests.swift; sourceTree = "<group>"; };
+		00C655A044E2625B2F33E091 /* CourtSignalExtractor.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = CourtSignalExtractor.swift; path = RuntimeLoop/CourtSignalExtractor.swift; sourceTree = "<group>"; };
+		0378BD7C4DBC22187F836B46 /* ConceptCardSheet.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ConceptCardSheet.swift; sourceTree = "<group>"; };
+		03E78D81C16A0067B2C72C10 /* FindingRankerTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = FindingRankerTests.swift; path = RuntimeLoop/FindingRankerTests.swift; sourceTree = "<group>"; };
+		041BE9709DF19768C4842313 /* DeviationScorer.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = DeviationScorer.swift; path = RuntimeLoop/DeviationScorer.swift; sourceTree = "<group>"; };
+		04AA901A1C9942049223065F /* RallyIQSyncStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RallyIQSyncStoreTests.swift; sourceTree = "<group>"; };
+		05D03E98D3FC47AF948B532D /* SyntheticSwingFactory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyntheticSwingFactory.swift; sourceTree = "<group>"; };
+		0B7C9A1E7F9D6064E7A52442 /* SwingStudioTabView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SwingStudioTabView.swift; sourceTree = "<group>"; };
+		0EEE98B5430F437382836EA6 /* SpeechCueSpeaker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechCueSpeaker.swift; sourceTree = "<group>"; };
+		0FC608D3118047989835E0F2 /* RallyIQTheme.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RallyIQTheme.swift; sourceTree = "<group>"; };
+		154C89EAAF5D4F839457E2C0 /* SwingReplayView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwingReplayView.swift; sourceTree = "<group>"; };
+		2361808297A75AC3E10F1162 /* RuntimeLoopModelsTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RuntimeLoopModelsTests.swift; path = RuntimeLoop/RuntimeLoopModelsTests.swift; sourceTree = "<group>"; };
+		260C4DC180344FA3B0C66F86 /* SyncSidecar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncSidecar.swift; sourceTree = "<group>"; };
+		293E4E0F19D44E7BB375DEEA /* ConceptCatalogTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConceptCatalogTests.swift; sourceTree = "<group>"; };
+		2B7674B9F4654A9AAB6627B4 /* CameraPitchClassifier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraPitchClassifier.swift; sourceTree = "<group>"; };
+		33DA094F1876AC26407C3416 /* DeviationScorerTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = DeviationScorerTests.swift; path = RuntimeLoop/DeviationScorerTests.swift; sourceTree = "<group>"; };
+		38A8239CCE2760AC347D5C03 /* CourtFindingAssemblerTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = CourtFindingAssemblerTests.swift; path = RuntimeLoop/CourtFindingAssemblerTests.swift; sourceTree = "<group>"; };
+		3BF031920FEA2BACF272E268 /* ConceptResolverTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ConceptResolverTests.swift; path = RuntimeLoop/ConceptResolverTests.swift; sourceTree = "<group>"; };
+		4962C84F71FF4F3AA6861EF9 /* RallyIQSyncStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RallyIQSyncStore.swift; sourceTree = "<group>"; };
+		4ED524857B3A4AE2AA7C4CB6 /* SwingStudioRepositoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwingStudioRepositoryTests.swift; sourceTree = "<group>"; };
+		5ACF73A83ED84637B3E3CE29 /* SwingStudioRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwingStudioRepository.swift; sourceTree = "<group>"; };
+		5E45707E55CD4DD6AA59C64E /* signal_concept_rules.json */ = {isa = PBXFileReference; includeInIndex = 1; path = signal_concept_rules.json; sourceTree = "<group>"; };
+		64A89FB5524B465F8D18B34C /* CueGovernor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CueGovernor.swift; sourceTree = "<group>"; };
+		6DE7B7CF5CFB465AB9EAAB8C /* CameraPitchClassifierTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraPitchClassifierTests.swift; sourceTree = "<group>"; };
+		7318BDEFEF9C4793BD11597A /* MotionPitchMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MotionPitchMonitor.swift; sourceTree = "<group>"; };
+		76A6F2D7D23E4B598FB56258 /* VisionPoseEstimator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VisionPoseEstimator.swift; sourceTree = "<group>"; };
+		788655C809524289A4D09A87 /* SwingStudioStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwingStudioStore.swift; sourceTree = "<group>"; };
+		7AA91C0E73B44F40AD53D001 /* RallyIQCourtComponents.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RallyIQCourtComponents.swift; sourceTree = "<group>"; };
+		7B15872825E0462AB83697AC /* SwingStudioStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwingStudioStoreTests.swift; sourceTree = "<group>"; };
+		7B846FCA06454E999E97ABC2 /* SwingStudioViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwingStudioViewModel.swift; sourceTree = "<group>"; };
+		855A1C2DBC4B1A617BD081EE /* CourtSignalExtractorTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = CourtSignalExtractorTests.swift; path = RuntimeLoop/CourtSignalExtractorTests.swift; sourceTree = "<group>"; };
+		89AA34E94DCF517DDB34E586 /* RuntimeLoopModels.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RuntimeLoopModels.swift; sourceTree = "<group>"; };
+		8E5352A97D45489BB067C07B /* AccountChangeDataManagerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountChangeDataManagerTests.swift; sourceTree = "<group>"; };
+		963B1BF8F82A468A8A8F7EAA /* SwingMetricsCalculatorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwingMetricsCalculatorTests.swift; sourceTree = "<group>"; };
+		9919637DB05323076B52B1FE /* SignalConceptRules.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SignalConceptRules.swift; path = RuntimeLoop/SignalConceptRules.swift; sourceTree = "<group>"; };
+		9A4632B41A2645B6BD498C42 /* CueGovernorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CueGovernorTests.swift; sourceTree = "<group>"; };
+		9B92A496216F47858627B1C9 /* TemplateSwingCoachTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TemplateSwingCoachTests.swift; sourceTree = "<group>"; };
+		A2651770D73C41E3B341C8E1 /* SwingDetector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwingDetector.swift; sourceTree = "<group>"; };
+		A2A45162B78989E80076556D /* RuntimeLoopGoldenTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RuntimeLoopGoldenTests.swift; path = RuntimeLoop/RuntimeLoopGoldenTests.swift; sourceTree = "<group>"; };
+		A55205DAD4404FB78A6D6AF5 /* SwingStudioSummaryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwingStudioSummaryView.swift; sourceTree = "<group>"; };
+		A6CDD704A2D54AFD810C23E3 /* SwingStudioView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwingStudioView.swift; sourceTree = "<group>"; };
+		AA01BB02CC03DD04EE05FF06 /* TestSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TestSupport.swift; sourceTree = "<group>"; };
+		AA66309FFFE4415B99FD29CB /* SyncMapping.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncMapping.swift; sourceTree = "<group>"; };
+		AC17A8B9DB864D42ACE5BC5C /* SwingMetricsCalculator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwingMetricsCalculator.swift; sourceTree = "<group>"; };
+		AF3F6A2316514C01A53D703E /* SwingDetectorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwingDetectorTests.swift; sourceTree = "<group>"; };
+		B13B0DA3CA8246B087E377D5 /* PoseHistoryBuffer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PoseHistoryBuffer.swift; sourceTree = "<group>"; };
+		B62CBC91525E417EADD46A0B /* SwingSkeletonOverlayView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwingSkeletonOverlayView.swift; sourceTree = "<group>"; };
+		BB24212AF63141A6BFCE48D2 /* SwingAnalysisEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwingAnalysisEngine.swift; sourceTree = "<group>"; };
+		BFB40C42299F64A96D496EC7 /* CourtReviewReportFindingsCodableTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = CourtReviewReportFindingsCodableTests.swift; path = RuntimeLoop/CourtReviewReportFindingsCodableTests.swift; sourceTree = "<group>"; };
+		C48960617DF7D88311878E62 /* FindingRanker.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = FindingRanker.swift; path = RuntimeLoop/FindingRanker.swift; sourceTree = "<group>"; };
+		C5B4A3928170F6E5D4C3B2A1 /* SyncMarker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncMarker.swift; sourceTree = "<group>"; };
+		CDABC63CD6194453862D4636 /* SwingStudioModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwingStudioModels.swift; sourceTree = "<group>"; };
+		D40D10587F22467AB5F150BD /* SyncSidecarTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncSidecarTests.swift; sourceTree = "<group>"; };
+		D499868DD4DC4472A2B91F26 /* SwingCoach.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwingCoach.swift; sourceTree = "<group>"; };
+		D6C5B4A392817F6E5D4C3B2B /* StoreSyncMarkingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoreSyncMarkingTests.swift; sourceTree = "<group>"; };
+		D9C0A98D2C4CBFCAAF5CB96F /* Signing.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
+		DA411113B348418B9B7B9394 /* SwingSessionRecordingWriter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwingSessionRecordingWriter.swift; sourceTree = "<group>"; };
+		DDF9DD4EDA92905008990640 /* CourtFindingAssembler.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = CourtFindingAssembler.swift; path = RuntimeLoop/CourtFindingAssembler.swift; sourceTree = "<group>"; };
+		E2266934EE36870AA25D62C6 /* ConceptResolver.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ConceptResolver.swift; path = RuntimeLoop/ConceptResolver.swift; sourceTree = "<group>"; };
+		E368D012F3EB404EBE55B296 /* SwingClassifier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwingClassifier.swift; sourceTree = "<group>"; };
+		FACECAFE0005D23E4B598F05 /* CourtKeypointDetector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CourtKeypointDetector.swift; sourceTree = "<group>"; };
+		FACECAFE0007D23E4B598F07 /* CourtCalibrator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CourtCalibrator.swift; sourceTree = "<group>"; };
+		FACECAFE0009D23E4B598F09 /* CourtCalibratorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CourtCalibratorTests.swift; sourceTree = "<group>"; };
+		FACECAFE000BD23E4B598F0B /* CourtKeypointDetectorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CourtKeypointDetectorTests.swift; sourceTree = "<group>"; };
+		FACECAFE000FD23E4B598F0F /* CourtAutoCalibrationFeed.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CourtAutoCalibrationFeed.swift; sourceTree = "<group>"; };
+		FACECAFE0011D23E4B598F11 /* CourtAutoCalibrationFeedTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CourtAutoCalibrationFeedTests.swift; sourceTree = "<group>"; };
+		FACECAFE0013D23E4B598F13 /* CourtPlayerDetector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CourtPlayerDetector.swift; sourceTree = "<group>"; };
+		FACECAFE0015D23E4B598F15 /* CourtPlayerDetectorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CourtPlayerDetectorTests.swift; sourceTree = "<group>"; };
+		FACECAFE0017D23E4B598F17 /* CourtPlayerTrackerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CourtPlayerTrackerTests.swift; sourceTree = "<group>"; };
+		FACECAFE0019D23E4B598F19 /* CourtTrackingModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CourtTrackingModels.swift; sourceTree = "<group>"; };
+		FACECAFE001BD23E4B598F1B /* CourtPlayerTracker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CourtPlayerTracker.swift; sourceTree = "<group>"; };
+		FACECAFE001DD23E4B598F1D /* CourtTrackingEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CourtTrackingEngine.swift; sourceTree = "<group>"; };
+		FACECAFE001FD23E4B598F1F /* CourtPlayersOverlayView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CourtPlayersOverlayView.swift; sourceTree = "<group>"; };
+		FACECAFE0021D23E4B598F21 /* CourtMobilityMetricsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CourtMobilityMetricsTests.swift; sourceTree = "<group>"; };
+		FACECAFE0023D23E4B598F23 /* CourtMobilityMetrics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CourtMobilityMetrics.swift; sourceTree = "<group>"; };
+		FACECAFE0025D23E4B598F25 /* CameraFrame.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraFrame.swift; sourceTree = "<group>"; };
+		FACECAFE0027D23E4B598F27 /* LiveOverlayProjection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveOverlayProjection.swift; sourceTree = "<group>"; };
+		FACECAFE0029D23E4B598F29 /* ThermalCadence.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThermalCadence.swift; sourceTree = "<group>"; };
+		FACECAFE002BD23E4B598F2B /* CoreMLModelLoader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoreMLModelLoader.swift; sourceTree = "<group>"; };
+		FACECAFE002DD23E4B598F2D /* ThermalCadenceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThermalCadenceTests.swift; sourceTree = "<group>"; };
+		FACECAFE002FD23E4B598F2F /* CaptureProfile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureProfile.swift; sourceTree = "<group>"; };
+		FACECAFE0031D23E4B598F31 /* LiveCamera.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveCamera.swift; sourceTree = "<group>"; };
+		FACECAFE0033D23E4B598F33 /* CaptureProfileTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureProfileTests.swift; sourceTree = "<group>"; };
+		FACECAFE0035D23E4B598F35 /* FrameDistributor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FrameDistributor.swift; sourceTree = "<group>"; };
+		FACECAFE0037D23E4B598F37 /* FrameDistributorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FrameDistributorTests.swift; sourceTree = "<group>"; };
+		FACECAFE0039D23E4B598F39 /* LiveVisionEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveVisionEngine.swift; sourceTree = "<group>"; };
+		FACECAFE003BD23E4B598F3B /* LiveVisionState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveVisionState.swift; sourceTree = "<group>"; };
+		FACECAFE003DD23E4B598F3D /* CoachingDirector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachingDirector.swift; sourceTree = "<group>"; };
+		FACECAFE003FD23E4B598F3F /* MetricConceptMap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MetricConceptMap.swift; sourceTree = "<group>"; };
+		FACECAFE0041D23E4B598F41 /* CoachingDirectorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachingDirectorTests.swift; sourceTree = "<group>"; };
+		FACECAFE0043D23E4B598F43 /* MetricConceptMapTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MetricConceptMapTests.swift; sourceTree = "<group>"; };
+		FFF516B41E6E4B66BDE3F8AB /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		000000000000000000000014 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				601B6A62C774225B226698A6 /* SyncKit in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		000000000000000000000017 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		000000000000000000000005 = {
+			isa = PBXGroup;
+			children = (
+				000000000000000000000007 /* RallyIQ */,
+				00000000000000000000000C /* RallyIQTests */,
+				000000000000000000000006 /* Products */,
+				9C6F3FE61B4142F02931F4A5 /* Config */,
+			);
+			sourceTree = "<group>";
+		};
+		000000000000000000000006 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				00000000000000000000001A /* RallyIQ.app */,
+				00000000000000000000001B /* RallyIQTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		000000000000000000000007 /* RallyIQ */ = {
+			isa = PBXGroup;
+			children = (
+				000000000000000000000030 /* RallyIQApp.swift */,
+				000000000000000000000031 /* ContentView.swift */,
+				000000000000000000000008 /* Models */,
+				000000000000000000000009 /* Services */,
+				00000000000000000000000A /* Views */,
+				00000000000000000000000B /* Resources */,
+				07D9E70049084EA2B325CAB4 /* Sync */,
+			);
+			path = RallyIQ;
+			sourceTree = "<group>";
+		};
+		000000000000000000000008 /* Models */ = {
+			isa = PBXGroup;
+			children = (
+				CDABC63CD6194453862D4636 /* SwingStudioModels.swift */,
+				000000000000000000000035 /* AnalysisModels.swift */,
+				000000000000000000000053 /* CalibrationDraft.swift */,
+				0000000000000000000000F3 /* CourtHomography.swift */,
+				00000000000000000000003A /* RallySession.swift */,
+				0000000000000000000000E9 /* ConceptModels.swift */,
+				89AA34E94DCF517DDB34E586 /* RuntimeLoopModels.swift */,
+			);
+			path = Models;
+			sourceTree = "<group>";
+		};
+		000000000000000000000009 /* Services */ = {
+			isa = PBXGroup;
+			children = (
+				D499868DD4DC4472A2B91F26 /* SwingCoach.swift */,
+				0EEE98B5430F437382836EA6 /* SpeechCueSpeaker.swift */,
+				7318BDEFEF9C4793BD11597A /* MotionPitchMonitor.swift */,
+				7B846FCA06454E999E97ABC2 /* SwingStudioViewModel.swift */,
+				BB24212AF63141A6BFCE48D2 /* SwingAnalysisEngine.swift */,
+				76A6F2D7D23E4B598FB56258 /* VisionPoseEstimator.swift */,
+				FACECAFE0005D23E4B598F05 /* CourtKeypointDetector.swift */,
+				FACECAFE0007D23E4B598F07 /* CourtCalibrator.swift */,
+				FACECAFE000FD23E4B598F0F /* CourtAutoCalibrationFeed.swift */,
+				FACECAFE0013D23E4B598F13 /* CourtPlayerDetector.swift */,
+				FACECAFE0019D23E4B598F19 /* CourtTrackingModels.swift */,
+				FACECAFE001BD23E4B598F1B /* CourtPlayerTracker.swift */,
+				FACECAFE001DD23E4B598F1D /* CourtTrackingEngine.swift */,
+				FACECAFE0025D23E4B598F25 /* CameraFrame.swift */,
+				FACECAFE0027D23E4B598F27 /* LiveOverlayProjection.swift */,
+				FACECAFE0029D23E4B598F29 /* ThermalCadence.swift */,
+				FACECAFE002BD23E4B598F2B /* CoreMLModelLoader.swift */,
+				FACECAFE0035D23E4B598F35 /* FrameDistributor.swift */,
+				FACECAFE002FD23E4B598F2F /* CaptureProfile.swift */,
+				FACECAFE0023D23E4B598F23 /* CourtMobilityMetrics.swift */,
+				DA411113B348418B9B7B9394 /* SwingSessionRecordingWriter.swift */,
+				FACECAFE0031D23E4B598F31 /* LiveCamera.swift */,
+				FACECAFE0039D23E4B598F39 /* LiveVisionEngine.swift */,
+				FACECAFE003BD23E4B598F3B /* LiveVisionState.swift */,
+				FACECAFE003DD23E4B598F3D /* CoachingDirector.swift */,
+				FACECAFE003FD23E4B598F3F /* MetricConceptMap.swift */,
+				5ACF73A83ED84637B3E3CE29 /* SwingStudioRepository.swift */,
+				788655C809524289A4D09A87 /* SwingStudioStore.swift */,
+				B13B0DA3CA8246B087E377D5 /* PoseHistoryBuffer.swift */,
+				A2651770D73C41E3B341C8E1 /* SwingDetector.swift */,
+				AC17A8B9DB864D42ACE5BC5C /* SwingMetricsCalculator.swift */,
+				2B7674B9F4654A9AAB6627B4 /* CameraPitchClassifier.swift */,
+				64A89FB5524B465F8D18B34C /* CueGovernor.swift */,
+				E368D012F3EB404EBE55B296 /* SwingClassifier.swift */,
+				00000000000000000000003B /* LocalSessionRepository.swift */,
+				00000000000000000000003C /* SessionLibraryStore.swift */,
+				00000000000000000000006A /* SquashCourtGeometry.swift */,
+				0000000000000000000000EA /* ConceptLoader.swift */,
+				6FF1EE28CD9CC6FA109CE7D3 /* RuntimeLoop */,
+			);
+			path = Services;
+			sourceTree = "<group>";
+		};
+		00000000000000000000000A /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				154C89EAAF5D4F839457E2C0 /* SwingReplayView.swift */,
+				A55205DAD4404FB78A6D6AF5 /* SwingStudioSummaryView.swift */,
+				B62CBC91525E417EADD46A0B /* SwingSkeletonOverlayView.swift */,
+				0000000000000000000000F7 /* CourtOverlayView.swift */,
+				FACECAFE001FD23E4B598F1F /* CourtPlayersOverlayView.swift */,
+				A6CDD704A2D54AFD810C23E3 /* SwingStudioView.swift */,
+				000000000000000000000055 /* CalibrationView.swift */,
+				000000000000000000000074 /* CourtCaptureContainerView.swift */,
+				0000000000000000000000F8 /* CourtReviewView.swift */,
+				000000000000000000000061 /* LiveCourtCaptureView.swift */,
+				7AA91C0E73B44F40AD53D001 /* RallyIQCourtComponents.swift */,
+				0FC608D3118047989835E0F2 /* RallyIQTheme.swift */,
+				00000000000000000000005D /* SessionDetailView.swift */,
+				000000000000000000000038 /* SessionLibraryView.swift */,
+				FFF516B41E6E4B66BDE3F8AB /* SettingsView.swift */,
+				0000000000000000000000DA /* SessionTabView.swift */,
+				0378BD7C4DBC22187F836B46 /* ConceptCardSheet.swift */,
+				0B7C9A1E7F9D6064E7A52442 /* SwingStudioTabView.swift */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+		00000000000000000000000B /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				000000000000000000000063 /* Assets.xcassets */,
+				0000000000000000000000EE /* coaching_concepts.json */,
+				5E45707E55CD4DD6AA59C64E /* signal_concept_rules.json */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		00000000000000000000000C /* RallyIQTests */ = {
+			isa = PBXGroup;
+			children = (
+				04AA901A1C9942049223065F /* RallyIQSyncStoreTests.swift */,
+				D40D10587F22467AB5F150BD /* SyncSidecarTests.swift */,
+				8E5352A97D45489BB067C07B /* AccountChangeDataManagerTests.swift */,
+				9B92A496216F47858627B1C9 /* TemplateSwingCoachTests.swift */,
+				4ED524857B3A4AE2AA7C4CB6 /* SwingStudioRepositoryTests.swift */,
+				7B15872825E0462AB83697AC /* SwingStudioStoreTests.swift */,
+				D6C5B4A392817F6E5D4C3B2B /* StoreSyncMarkingTests.swift */,
+				05D03E98D3FC47AF948B532D /* SyntheticSwingFactory.swift */,
+				AA01BB02CC03DD04EE05FF06 /* TestSupport.swift */,
+				AF3F6A2316514C01A53D703E /* SwingDetectorTests.swift */,
+				963B1BF8F82A468A8A8F7EAA /* SwingMetricsCalculatorTests.swift */,
+				6DE7B7CF5CFB465AB9EAAB8C /* CameraPitchClassifierTests.swift */,
+				9A4632B41A2645B6BD498C42 /* CueGovernorTests.swift */,
+				FACECAFE002DD23E4B598F2D /* ThermalCadenceTests.swift */,
+				FACECAFE0037D23E4B598F37 /* FrameDistributorTests.swift */,
+				FACECAFE0033D23E4B598F33 /* CaptureProfileTests.swift */,
+				FACECAFE0041D23E4B598F41 /* CoachingDirectorTests.swift */,
+				FACECAFE0043D23E4B598F43 /* MetricConceptMapTests.swift */,
+				000000000000000000000039 /* LocalSessionRepositoryTests.swift */,
+				000000000000000000000051 /* CalibrationDraftTests.swift */,
+				0000000000000000000000F5 /* CourtHomographyTests.swift */,
+				FACECAFE0009D23E4B598F09 /* CourtCalibratorTests.swift */,
+				FACECAFE000BD23E4B598F0B /* CourtKeypointDetectorTests.swift */,
+				FACECAFE0011D23E4B598F11 /* CourtAutoCalibrationFeedTests.swift */,
+				FACECAFE0015D23E4B598F15 /* CourtPlayerDetectorTests.swift */,
+				FACECAFE0017D23E4B598F17 /* CourtPlayerTrackerTests.swift */,
+				FACECAFE0021D23E4B598F21 /* CourtMobilityMetricsTests.swift */,
+				000000000000000000000068 /* SquashCourtGeometryTests.swift */,
+				00000000000000000000005F /* SessionLibraryStoreTests.swift */,
+				0000000000000000000000E8 /* ConceptTests.swift */,
+				293E4E0F19D44E7BB375DEEA /* ConceptCatalogTests.swift */,
+				AE9DE5DBDA33BD98ED473816 /* RuntimeLoop */,
+			);
+			path = RallyIQTests;
+			sourceTree = "<group>";
+		};
+		07D9E70049084EA2B325CAB4 /* Sync */ = {
+			isa = PBXGroup;
+			children = (
+				260C4DC180344FA3B0C66F86 /* SyncSidecar.swift */,
+				AA66309FFFE4415B99FD29CB /* SyncMapping.swift */,
+				4962C84F71FF4F3AA6861EF9 /* RallyIQSyncStore.swift */,
+				C5B4A3928170F6E5D4C3B2A1 /* SyncMarker.swift */,
+			);
+			path = Sync;
+			sourceTree = "<group>";
+		};
+		6FF1EE28CD9CC6FA109CE7D3 /* RuntimeLoop */ = {
+			isa = PBXGroup;
+			children = (
+				9919637DB05323076B52B1FE /* SignalConceptRules.swift */,
+				041BE9709DF19768C4842313 /* DeviationScorer.swift */,
+				C48960617DF7D88311878E62 /* FindingRanker.swift */,
+				E2266934EE36870AA25D62C6 /* ConceptResolver.swift */,
+				00C655A044E2625B2F33E091 /* CourtSignalExtractor.swift */,
+				DDF9DD4EDA92905008990640 /* CourtFindingAssembler.swift */,
+			);
+			name = RuntimeLoop;
+			sourceTree = "<group>";
+		};
+		9C6F3FE61B4142F02931F4A5 /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				D9C0A98D2C4CBFCAAF5CB96F /* Signing.xcconfig */,
+			);
+			name = Config;
+			path = Config;
+			sourceTree = "<group>";
+		};
+		AE9DE5DBDA33BD98ED473816 /* RuntimeLoop */ = {
+			isa = PBXGroup;
+			children = (
+				2361808297A75AC3E10F1162 /* RuntimeLoopModelsTests.swift */,
+				33DA094F1876AC26407C3416 /* DeviationScorerTests.swift */,
+				03E78D81C16A0067B2C72C10 /* FindingRankerTests.swift */,
+				3BF031920FEA2BACF272E268 /* ConceptResolverTests.swift */,
+				855A1C2DBC4B1A617BD081EE /* CourtSignalExtractorTests.swift */,
+				00A71719A1BD834203C670F0 /* SignalConceptRulesValidationTests.swift */,
+				38A8239CCE2760AC347D5C03 /* CourtFindingAssemblerTests.swift */,
+				BFB40C42299F64A96D496EC7 /* CourtReviewReportFindingsCodableTests.swift */,
+				A2A45162B78989E80076556D /* RuntimeLoopGoldenTests.swift */,
+			);
+			name = RuntimeLoop;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		000000000000000000000010 /* RallyIQ */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 000000000000000000000040 /* Build configuration list for PBXNativeTarget "RallyIQ" */;
+			buildPhases = (
+				000000000000000000000012 /* Sources */,
+				000000000000000000000014 /* Frameworks */,
+				000000000000000000000013 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = RallyIQ;
+			packageProductDependencies = (
+				A2486C924B7DD8DBDDB98946 /* SyncKit */,
+			);
+			productName = RallyIQ;
+			productReference = 00000000000000000000001A /* RallyIQ.app */;
+			productType = "com.apple.product-type.application";
+		};
+		000000000000000000000011 /* RallyIQTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 000000000000000000000043 /* Build configuration list for PBXNativeTarget "RallyIQTests" */;
+			buildPhases = (
+				000000000000000000000015 /* Sources */,
+				000000000000000000000017 /* Frameworks */,
+				000000000000000000000016 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				000000000000000000000018 /* PBXTargetDependency */,
+			);
+			name = RallyIQTests;
+			productName = RallyIQTests;
+			productReference = 00000000000000000000001B /* RallyIQTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		000000000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2641;
+				LastUpgradeCheck = 2641;
+				TargetAttributes = {
+					000000000000000000000010 = {
+						CreatedOnToolsVersion = 26.4.1;
+					};
+					000000000000000000000011 = {
+						CreatedOnToolsVersion = 26.4.1;
+						TestTargetID = 000000000000000000000010;
+					};
+				};
+			};
+			buildConfigurationList = 000000000000000000000002 /* Build configuration list for PBXProject "RallyIQ" */;
+			compatibilityVersion = "Xcode 16.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 000000000000000000000005;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				77EE0F59860624C6550785EC /* XCLocalSwiftPackageReference "SyncKit" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 000000000000000000000006 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				000000000000000000000010 /* RallyIQ */,
+				000000000000000000000011 /* RallyIQTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		000000000000000000000013 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				000000000000000000000062 /* Assets.xcassets in Resources */,
+				0000000000000000000000E2 /* coaching_concepts.json in Resources */,
+				BFDE86A483C1E15A26345BD9 /* signal_concept_rules.json in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		000000000000000000000016 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				0000000000000000000000E3 /* coaching_concepts.json in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		000000000000000000000012 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				90BCBABA8C8C407DBDB98E14 /* SyncSidecar.swift in Sources */,
+				212444F9E7164B1BABDEA8A7 /* SyncMapping.swift in Sources */,
+				800FEC870BA64167999ADBB7 /* RallyIQSyncStore.swift in Sources */,
+				A1B2C3D4E5F60718293A4B5C /* SyncMarker.swift in Sources */,
+				0BF1FF23DEFF4BA3A81DCDF0 /* SettingsView.swift in Sources */,
+				5DD17365577C4B44825763E5 /* SwingReplayView.swift in Sources */,
+				AEFDFC121B174218986ED715 /* SwingStudioSummaryView.swift in Sources */,
+				370B13CA05B747549DB3EC42 /* SwingCoach.swift in Sources */,
+				D0AA95F3E62E4A2CBCD55756 /* SpeechCueSpeaker.swift in Sources */,
+				43B489470C944F2BA463B27D /* MotionPitchMonitor.swift in Sources */,
+				9C0984BEE6D9476090DE2FC6 /* SwingStudioViewModel.swift in Sources */,
+				68F7D02192034E25AB978718 /* SwingSkeletonOverlayView.swift in Sources */,
+				0000000000000000000000F6 /* CourtOverlayView.swift in Sources */,
+				B7AAA508C17646BBB5143C2E /* SwingStudioView.swift in Sources */,
+				A702D96B6B3B4645B2467F82 /* SwingAnalysisEngine.swift in Sources */,
+				D1CA736B74A74C3E9522BFDC /* VisionPoseEstimator.swift in Sources */,
+				FACECAFE0006D23E4B598F06 /* CourtKeypointDetector.swift in Sources */,
+				FACECAFE0008D23E4B598F08 /* CourtCalibrator.swift in Sources */,
+				FACECAFE0010D23E4B598F10 /* CourtAutoCalibrationFeed.swift in Sources */,
+				FACECAFE0014D23E4B598F14 /* CourtPlayerDetector.swift in Sources */,
+				FACECAFE001AD23E4B598F1A /* CourtTrackingModels.swift in Sources */,
+				FACECAFE001CD23E4B598F1C /* CourtPlayerTracker.swift in Sources */,
+				FACECAFE001ED23E4B598F1E /* CourtTrackingEngine.swift in Sources */,
+				FACECAFE0026D23E4B598F26 /* CameraFrame.swift in Sources */,
+				FACECAFE0028D23E4B598F28 /* LiveOverlayProjection.swift in Sources */,
+				FACECAFE002AD23E4B598F2A /* ThermalCadence.swift in Sources */,
+				FACECAFE002CD23E4B598F2C /* CoreMLModelLoader.swift in Sources */,
+				FACECAFE0036D23E4B598F36 /* FrameDistributor.swift in Sources */,
+				FACECAFE0030D23E4B598F30 /* CaptureProfile.swift in Sources */,
+				FACECAFE0020D23E4B598F20 /* CourtPlayersOverlayView.swift in Sources */,
+				FACECAFE0024D23E4B598F24 /* CourtMobilityMetrics.swift in Sources */,
+				EE6E67D64486494486C76BBD /* SwingSessionRecordingWriter.swift in Sources */,
+				FACECAFE0032D23E4B598F32 /* LiveCamera.swift in Sources */,
+				FACECAFE003AD23E4B598F3A /* LiveVisionEngine.swift in Sources */,
+				FACECAFE003CD23E4B598F3C /* LiveVisionState.swift in Sources */,
+				FACECAFE003ED23E4B598F3E /* CoachingDirector.swift in Sources */,
+				FACECAFE0040D23E4B598F40 /* MetricConceptMap.swift in Sources */,
+				7EC6F74B159441FFACCEDE07 /* SwingStudioRepository.swift in Sources */,
+				CD082B1D797344ACA3912E87 /* SwingStudioStore.swift in Sources */,
+				F362ABEE326647F493AB3F18 /* SwingStudioModels.swift in Sources */,
+				6EA27B86D6DD4DDDBB3B9858 /* PoseHistoryBuffer.swift in Sources */,
+				3CC3688423FD4629A1E9DBCE /* SwingDetector.swift in Sources */,
+				3C7216EBAD404047984AB1F4 /* SwingMetricsCalculator.swift in Sources */,
+				DDDCA8E6688B4EA38C5973A8 /* CameraPitchClassifier.swift in Sources */,
+				339BD507773E423B9146312A /* CueGovernor.swift in Sources */,
+				F8B53462547945F4A3D6173E /* SwingClassifier.swift in Sources */,
+				000000000000000000000020 /* RallyIQApp.swift in Sources */,
+				000000000000000000000021 /* ContentView.swift in Sources */,
+				000000000000000000000026 /* AnalysisModels.swift in Sources */,
+				000000000000000000000029 /* SessionLibraryView.swift in Sources */,
+				00000000000000000000002B /* RallySession.swift in Sources */,
+				00000000000000000000002C /* LocalSessionRepository.swift in Sources */,
+				00000000000000000000002D /* SessionLibraryStore.swift in Sources */,
+				000000000000000000000052 /* CalibrationDraft.swift in Sources */,
+				0000000000000000000000F2 /* CourtHomography.swift in Sources */,
+				000000000000000000000054 /* CalibrationView.swift in Sources */,
+				00000000000000000000005C /* SessionDetailView.swift in Sources */,
+				000000000000000000000060 /* LiveCourtCaptureView.swift in Sources */,
+				00000000000000000000006B /* SquashCourtGeometry.swift in Sources */,
+				000000000000000000000075 /* CourtCaptureContainerView.swift in Sources */,
+				0000000000000000000000F9 /* CourtReviewView.swift in Sources */,
+				0000000000000000000000D8 /* SessionTabView.swift in Sources */,
+				0000000000000000000000DD /* ConceptModels.swift in Sources */,
+				0000000000000000000000DE /* ConceptLoader.swift in Sources */,
+				87C24AF5B8B84C7CA9B1D441 /* RallyIQTheme.swift in Sources */,
+				7AA91C0E73B44F40AD53D002 /* RallyIQCourtComponents.swift in Sources */,
+				FB036854289F5CD592AD4962 /* RuntimeLoopModels.swift in Sources */,
+				838A884B5EB9938FAA915F96 /* SignalConceptRules.swift in Sources */,
+				731B6B679B13880379B9FFAD /* DeviationScorer.swift in Sources */,
+				8611339B87204B71C0F88DBF /* FindingRanker.swift in Sources */,
+				F62C587ED85586C79966FA91 /* ConceptResolver.swift in Sources */,
+				9D203AB14B59EB46ED92045E /* CourtSignalExtractor.swift in Sources */,
+				EA19AE0D5926BBCEE823FB2B /* CourtFindingAssembler.swift in Sources */,
+				E3F7FCDA4103B92F707CF51A /* ConceptCardSheet.swift in Sources */,
+				A569B2C22975CBA5574FF24F /* SwingStudioTabView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		000000000000000000000015 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AA50891305C84BB39B8AC172 /* RallyIQSyncStoreTests.swift in Sources */,
+				30743A3DDF7B4EDCA7F3CD23 /* SyncSidecarTests.swift in Sources */,
+				D4F78426F8EB41A79331F13F /* AccountChangeDataManagerTests.swift in Sources */,
+				780463D4B1D54F5193CC61A5 /* TemplateSwingCoachTests.swift in Sources */,
+				9B5923F51E6245F79061DB21 /* SwingStudioRepositoryTests.swift in Sources */,
+				EB2CFFAC877349049DE0CE2C /* SwingStudioStoreTests.swift in Sources */,
+				B2C3D4E5F6071829304A5B6C /* StoreSyncMarkingTests.swift in Sources */,
+				1207A7C2E2CB483EBABE8EC6 /* SyntheticSwingFactory.swift in Sources */,
+				BB11CC22DD33EE44FF556600 /* TestSupport.swift in Sources */,
+				A8FCF7C9204B48B69986C8D2 /* SwingDetectorTests.swift in Sources */,
+				3D5FA2259A44463D8F45B7C4 /* SwingMetricsCalculatorTests.swift in Sources */,
+				A8895F535D0C48A298E3A089 /* CameraPitchClassifierTests.swift in Sources */,
+				262B54F8680F469EAA7A4649 /* CueGovernorTests.swift in Sources */,
+				FACECAFE002ED23E4B598F2E /* ThermalCadenceTests.swift in Sources */,
+				FACECAFE0038D23E4B598F38 /* FrameDistributorTests.swift in Sources */,
+				FACECAFE0034D23E4B598F34 /* CaptureProfileTests.swift in Sources */,
+				FACECAFE0042D23E4B598F42 /* CoachingDirectorTests.swift in Sources */,
+				FACECAFE0044D23E4B598F44 /* MetricConceptMapTests.swift in Sources */,
+				00000000000000000000002A /* LocalSessionRepositoryTests.swift in Sources */,
+				000000000000000000000050 /* CalibrationDraftTests.swift in Sources */,
+				0000000000000000000000F4 /* CourtHomographyTests.swift in Sources */,
+				FACECAFE000AD23E4B598F0A /* CourtCalibratorTests.swift in Sources */,
+				FACECAFE000CD23E4B598F0C /* CourtKeypointDetectorTests.swift in Sources */,
+				FACECAFE0012D23E4B598F12 /* CourtAutoCalibrationFeedTests.swift in Sources */,
+				FACECAFE0016D23E4B598F16 /* CourtPlayerDetectorTests.swift in Sources */,
+				FACECAFE0018D23E4B598F18 /* CourtPlayerTrackerTests.swift in Sources */,
+				FACECAFE0022D23E4B598F22 /* CourtMobilityMetricsTests.swift in Sources */,
+				000000000000000000000069 /* SquashCourtGeometryTests.swift in Sources */,
+				00000000000000000000005E /* SessionLibraryStoreTests.swift in Sources */,
+				0000000000000000000000DC /* ConceptTests.swift in Sources */,
+				11B17FE21F5949B2A52DD1EA /* ConceptCatalogTests.swift in Sources */,
+				F922A14BBCB77947D9E11F35 /* RuntimeLoopModelsTests.swift in Sources */,
+				3D751115B5727B08DB8B8716 /* DeviationScorerTests.swift in Sources */,
+				37F0DF8FC1C3B40AEA43FB82 /* FindingRankerTests.swift in Sources */,
+				09DE23057EA8042C3B0370F6 /* ConceptResolverTests.swift in Sources */,
+				FEFAD4D91DA33A3836C3CBC5 /* CourtSignalExtractorTests.swift in Sources */,
+				4B04536E75E5568D5ACE5BF5 /* SignalConceptRulesValidationTests.swift in Sources */,
+				3104E351F347E172F3AD3BCE /* CourtFindingAssemblerTests.swift in Sources */,
+				472328BC5EFE01774CA6386C /* CourtReviewReportFindingsCodableTests.swift in Sources */,
+				4893C4576D8D69511CB6F476 /* RuntimeLoopGoldenTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		000000000000000000000018 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 000000000000000000000010 /* RallyIQ */;
+			targetProxy = 000000000000000000000019 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		000000000000000000000003 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		000000000000000000000004 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		000000000000000000000041 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = D9C0A98D2C4CBFCAAF5CB96F /* Signing.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CODE_SIGN_ENTITLEMENTS = RallyIQ/RallyIQ.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				COMPRESS_PNG_FILES = NO;
+				CURRENT_PROJECT_VERSION = 17;
+				DEVELOPMENT_TEAM = "$(RALLYIQ_TEAM)";
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = RallyIQ;
+				INFOPLIST_KEY_CFBundleIconName = AppIcon;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_NSCameraUsageDescription = "RallyIQ uses the camera to record squash sessions with court alignment.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "RallyIQ records sound with your match video so you can hear the rallies when you review them.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(RALLYIQ_BUNDLE_ID)";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+			};
+			name = Debug;
+		};
+		000000000000000000000042 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = D9C0A98D2C4CBFCAAF5CB96F /* Signing.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CODE_SIGN_ENTITLEMENTS = RallyIQ/RallyIQ.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				COMPRESS_PNG_FILES = NO;
+				CURRENT_PROJECT_VERSION = 17;
+				DEVELOPMENT_TEAM = "$(RALLYIQ_TEAM)";
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = RallyIQ;
+				INFOPLIST_KEY_CFBundleIconName = AppIcon;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_NSCameraUsageDescription = "RallyIQ uses the camera to record squash sessions with court alignment.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "RallyIQ records sound with your match video so you can hear the rallies when you review them.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(RALLYIQ_BUNDLE_ID)";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+			};
+			name = Release;
+		};
+		000000000000000000000044 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = D9C0A98D2C4CBFCAAF5CB96F /* Signing.xcconfig */;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 17;
+				DEVELOPMENT_TEAM = "$(RALLYIQ_TEAM)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(RALLYIQ_BUNDLE_ID).tests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/RallyIQ.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/RallyIQ";
+			};
+			name = Debug;
+		};
+		000000000000000000000045 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = D9C0A98D2C4CBFCAAF5CB96F /* Signing.xcconfig */;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 17;
+				DEVELOPMENT_TEAM = "$(RALLYIQ_TEAM)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(RALLYIQ_BUNDLE_ID).tests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/RallyIQ.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/RallyIQ";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		000000000000000000000002 /* Build configuration list for PBXProject "RallyIQ" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				000000000000000000000003 /* Debug */,
+				000000000000000000000004 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		000000000000000000000040 /* Build configuration list for PBXNativeTarget "RallyIQ" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				000000000000000000000041 /* Debug */,
+				000000000000000000000042 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		000000000000000000000043 /* Build configuration list for PBXNativeTarget "RallyIQTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				000000000000000000000044 /* Debug */,
+				000000000000000000000045 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		77EE0F59860624C6550785EC /* XCLocalSwiftPackageReference "SyncKit" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/SyncKit;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		A2486C924B7DD8DBDDB98946 /* SyncKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = SyncKit;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 000000000000000000000001 /* Project object */;
+}
