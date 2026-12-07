@@ -17,7 +17,7 @@ RallyIQ is not on the App Store yet. The current build has these limitations:
 The plan, in order:
 
 1. Build an evaluation set from courts that the models never train on.
-2. Retrain the court keypoint model so that Court Lock is automatic. Version 0.1 is done; it is published at https://huggingface.co/skahessay/rallyiq-court-keypoints.
+2. Retrain the court keypoint model so that Court Lock is automatic. Version 0.1 is done; it is published at https://huggingface.co/skahessay/squash-court-keypoint-s in Core ML, ONNX, TensorFlow Lite and safetensors.
 3. Run Live Analysis for a full 45-minute match on an iPhone 15 Pro without throttling.
 4. Detect Rallies, Serves, and the Score.
 5. Build the Replay and the Findings.

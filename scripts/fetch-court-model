@@ -6,9 +6,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 # The published model and the hash of its zip. Change both together to ship a new model.
-REPO="skahessay/rallyiq-court-keypoints"
+REPO="skahessay/squash-court-keypoint-s"
 VERSION="v0.1"
-SHA256="39de9c710f1420b6fd08f4f5f830e18f45dd9478946df41fcdda8596c68dc698"
+SHA256="fd673979ee2c444b29947e0c05e0778d1679d8abb5425809882d5e822ef231cd"
 
 DEST="RallyIQ/Resources"
 URL="https://huggingface.co/$REPO/resolve/$VERSION/CourtKeypointModel.mlpackage.zip"
