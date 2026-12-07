@@ -25,6 +25,8 @@ The model's input and output are the `heatmap-v1` contract, written at the top o
 | `train_court.py` | Trains the network from datasets on disk, or from frames rendered on the fly |
 | `eval_court.py` | Scores a checkpoint with the app's own Court Lock gates, on labeled or unlabeled frames |
 | `export_court_coreml.py` | Exports a checkpoint to the Core ML package the app loads |
+| `package_court_release.py` | Packages a checkpoint for release: Core ML, ONNX, safetensors, each checked against PyTorch |
+| `export_court_tflite.py` | Exports a checkpoint to TensorFlow Lite, in its own environment |
 | `compare_swift_parity.py` | Compares the app's Swift detector with this reference on the same frames |
 | `refine_court.py` | Refines a court fit against the lines visible in the image; the app's `CourtLineRefiner` ports it |
 | `compare_refine_parity.py` | Compares the app's Swift line refiner with `refine_court.py` on the same median image |
@@ -67,7 +69,7 @@ python eval_court.py --weights "$RALLYIQ_DATA"/court-run/last.pt --dataset "$RAL
 python export_court_coreml.py --weights "$RALLYIQ_DATA"/court-run/last.pt
 ```
 
-To ship a model, publish its zipped package on Hugging Face and update the version and hash in `scripts/fetch-court-model`. Builds that only need the published model run that script instead of training.
+To ship a model, run `package_court_release.py` and `export_court_tflite.py` into one folder, publish the folder on Hugging Face (`skahessay/squash-court-keypoint-s`) with a version tag, and update the version and hash in `scripts/fetch-court-model`. Builds that only need the published model run that script instead of training.
 
 ## Add real footage
 
