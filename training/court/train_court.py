@@ -153,13 +153,14 @@ class CourtFrames(IterableDataset):
     def _list_pools(self):
         pools = []
         for root, negative in zip(self.roots, self.negative):
+            # Names starting with "." are file-system metadata (macOS `._` files), not images.
             if negative:
-                pools.append([(image, None) for image in sorted(root.rglob("*.jpg"))])
+                pools.append([(image, None) for image in sorted(root.rglob("*.jpg")) if not image.name.startswith(".")])
                 continue
             labels = {p.stem for p in (root / "labels" / "train").glob("*.txt")}
             pools.append([(image, root / "labels" / "train" / (image.stem + ".txt"))
                           for image in sorted((root / "images" / "train").glob("*.jpg"))
-                          if image.stem in labels])
+                          if image.stem in labels and not image.name.startswith(".")])
         return pools
 
     def __iter__(self):
