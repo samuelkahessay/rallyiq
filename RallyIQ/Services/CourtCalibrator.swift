@@ -22,6 +22,8 @@ struct CalibratorDebug: Sendable {
     var acceptedKeypoints: Int
     var medianLandmarks: Int
     var reprojErrorPx: Double
+    /// What the line refiner did at the last lock or swap, if one has happened.
+    var lineRefinement: CourtLineRefinement?
 }
 
 /// Drives automatic court calibration from on-device keypoints. The camera is fixed within a setup,
@@ -105,7 +107,11 @@ actor CourtCalibrator {
     }
 
     private let detector: any CourtKeypointDetecting
+    private let refiner: any CourtFitRefining
     private let configuration: Configuration
+    /// Frame copies for the line refiner's median, kept while detection runs and released at a lock.
+    private var lineFrames = CourtLineFrames()
+    private var lastLineRefinement: CourtLineRefinement?
 
     private var samplesX: [CalibrationLandmark: [Double]] = [:]
     private var samplesY: [CalibrationLandmark: [Double]] = [:]
@@ -135,8 +141,13 @@ actor CourtCalibrator {
     /// trailing window stays jitter-robust.
     private let maxSamplesPerLandmark = 120
 
-    init(detector: any CourtKeypointDetecting, configuration: Configuration = Configuration()) {
+    init(
+        detector: any CourtKeypointDetecting,
+        refiner: any CourtFitRefining = CourtLineRefiner(),
+        configuration: Configuration = Configuration()
+    ) {
         self.detector = detector
+        self.refiner = refiner
         self.configuration = configuration
     }
 
@@ -155,6 +166,7 @@ actor CourtCalibrator {
         lastAcceptedKeypoints = 0
         lastMedianLandmarks = 0
         lastReprojErrorPx = -1
+        lastLineRefinement = nil
     }
 
     /// A snapshot of the last ingest, for the live debug HUD.
@@ -164,7 +176,8 @@ actor CourtCalibrator {
             rawKeypoints: lastRawKeypoints,
             acceptedKeypoints: lastAcceptedKeypoints,
             medianLandmarks: lastMedianLandmarks,
-            reprojErrorPx: lastReprojErrorPx
+            reprojErrorPx: lastReprojErrorPx,
+            lineRefinement: lastLineRefinement
         )
     }
 
@@ -187,6 +200,7 @@ actor CourtCalibrator {
         let observation = try? await detector.detect(in: frame)
         accumulate(observation)
         framesSeen += 1
+        lineFrames.offer(frame)
 
         if let held = heldLockDuringRecheck {
             return recheck(held: held, frame: frame, sourceSize: sourceSize)
@@ -218,7 +232,7 @@ actor CourtCalibrator {
         if consecutiveGoodFits >= configuration.lockHoldFrames {
             lockedAt = frame.time
             heldLockDuringRecheck = nil
-            state = .locked(fit)
+            state = .locked(refinedLock(fit, sourceSize: sourceSize))
         } else {
             state = .warmingUp(framesSeen: framesSeen)
         }
@@ -267,11 +281,12 @@ actor CourtCalibrator {
         // Genuine shift: require sustained divergence before replacing a good lock.
         consecutiveDivergentFits += 1
         if consecutiveDivergentFits >= configuration.recheckDivergenceFramesBeforeSwap {
+            let swapped = refinedLock(candidate, sourceSize: sourceSize)
             lockedAt = frame.time
             heldLockDuringRecheck = nil
             consecutiveDivergentFits = 0
             clearAccumulation()
-            state = .locked(candidate)
+            state = .locked(swapped)
         } else {
             // Pause tracking (draw the held fit) while we confirm the divergence is real.
             state = .rechecking(held: held)
@@ -311,6 +326,28 @@ actor CourtCalibrator {
             return nil
         }
         return fit
+    }
+
+    /// `fit` with its homography refined against the court lines in the median of the frame
+    /// copies, or `fit` unchanged when there are too few copies or the refiner rejects its refit.
+    /// Releases the copies either way.
+    private func refinedLock(_ fit: CourtCalibrationFit, sourceSize: CGSize) -> CourtCalibrationFit {
+        let frameCount = lineFrames.count
+        let median = lineFrames.median()
+        lineFrames.removeAll()
+        guard let median, median.width == Int(sourceSize.width), median.height == Int(sourceSize.height) else {
+            lastLineRefinement = CourtLineRefinement(
+                homography: fit.homography,
+                accepted: false,
+                reason: median == nil ? "\(frameCount) frames" : "frame size differs from the fit's"
+            )
+            return fit
+        }
+        let refinement = refiner.refine(fit.homography, in: median)
+        lastLineRefinement = refinement
+        var refined = fit
+        refined.homography = refinement.homography
+        return refined
     }
 
     /// Floor points where two fits are compared: a 5 x 9 grid over the whole court, in metres.
@@ -407,6 +444,7 @@ actor CourtCalibrator {
         consecutiveGoodFits = 0
         consecutiveOcclusionFrames = 0
         consecutiveDivergentFits = 0
+        lineFrames.removeAll()
     }
 }
 
