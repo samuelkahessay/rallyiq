@@ -1,5 +1,6 @@
 import XCTest
 import simd
+import CoreVideo
 @testable import RallyIQ
 
 /// Tests `CourtLineRefiner` on synthetic courts drawn through a known homography, the same cases as
@@ -75,6 +76,56 @@ final class CourtLineRefinerTests: XCTestCase {
 
         XCTAssertTrue(refinement.accepted, refinement.reason, file: file, line: line)
         XCTAssertLessThan(Self.worstLineGapPx(refinement.homography, truth), 0.1, file: file, line: line)
+    }
+
+    // MARK: - Frame copies
+
+    /// A 7 × 3 BGRA frame (63 RGB bytes: three 16-byte vectors and a tail) filled from `byte(index)`.
+    private static func frame(time: TimeInterval, byte: (Int) -> UInt8) -> CameraFrame {
+        let buffer = makeTestPixelBuffer(width: 7, height: 3)
+        CVPixelBufferLockBaseAddress(buffer, [])
+        let base = CVPixelBufferGetBaseAddress(buffer)!.assumingMemoryBound(to: UInt8.self)
+        let rowBytes = CVPixelBufferGetBytesPerRow(buffer)
+        for row in 0..<3 {
+            for col in 0..<7 {
+                let rgb = 3 * (row * 7 + col)
+                base[row * rowBytes + 4 * col + 0] = byte(rgb + 2)
+                base[row * rowBytes + 4 * col + 1] = byte(rgb + 1)
+                base[row * rowBytes + 4 * col + 2] = byte(rgb)
+                base[row * rowBytes + 4 * col + 3] = 255
+            }
+        }
+        CVPixelBufferUnlockBaseAddress(buffer, [])
+        return CameraFrame(pixelBuffer: buffer, time: time, orientation: .up)
+    }
+
+    func testMedianOfFrameCopiesMatchesAPerByteMedian() {
+        for count in [5, 6] {
+            var copies = CourtLineFrames()
+            var random = Self.uniform(seed: UInt64(count))
+            let values = (0..<count).map { _ in (0..<63).map { _ in UInt8(random() * 255) } }
+            for (k, bytes) in values.enumerated() {
+                copies.offer(Self.frame(time: Double(k), byte: { bytes[$0] }))
+            }
+
+            let median = copies.median()
+
+            let expected = (0..<63).map { index -> UInt8 in
+                let sorted = values.map { $0[index] }.sorted()
+                return count % 2 == 1 ? sorted[count / 2]
+                    : UInt8((Int(sorted[count / 2 - 1]) + Int(sorted[count / 2]) + 1) / 2)
+            }
+            XCTAssertEqual(median?.pixels, expected, "\(count) copies")
+        }
+    }
+
+    func testFrameCopiesStayWithinCapacity() {
+        var copies = CourtLineFrames()
+        for k in 0..<40 { copies.offer(Self.frame(time: Double(k) * 0.18, byte: { _ in 0 })) }
+
+        // 40 frames 0.18 s apart, about 20 of them due for a copy: the store keeps `capacity`.
+        XCTAssertEqual(copies.count, CourtLineFrames.capacity)
+        XCTAssertNil(CourtLineFrames().median(), "no median without copies")
     }
 
     // MARK: - Synthetic courts

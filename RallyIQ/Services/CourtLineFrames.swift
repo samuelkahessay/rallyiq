@@ -50,34 +50,56 @@ struct CourtLineFrames: Sendable {
         }
     }
 
-    /// The per-pixel, per-channel median of the copies, or nil with fewer than `minimumFrames`.
+    /// The per-pixel, per-channel median of the copies, or nil with fewer than `minimumFrames`. With an
+    /// even count it is the mean of the two middle values, rounded up.
     func median() -> CourtLineImage? {
         guard frames.count >= Self.minimumFrames else { return nil }
         let n = frames.count
         let byteCount = width * height * 3
         var out = [UInt8](repeating: 0, count: byteCount)
-        let sources = frames.map(\.pixels)
-        sources.withUnsafeBufferPointers { planes in
+        frames.map(\.pixels).withUnsafeBufferPointers { planes in
             out.withUnsafeMutableBufferPointer { output in
-                withUnsafeTemporaryAllocation(of: UInt8.self, capacity: n) { values in
-                    for i in 0..<byteCount {
-                        for k in 0..<n {
-                            let value = planes[k][i]
-                            var j = k
-                            while j > 0, values[j - 1] > value {
-                                values[j] = values[j - 1]
-                                j -= 1
-                            }
-                            values[j] = value
-                        }
-                        output[i] = n % 2 == 1
-                            ? values[n / 2]
-                            : UInt8((UInt16(values[n / 2 - 1]) + UInt16(values[n / 2]) + 1) / 2)
+                // Sixteen bytes at a time: sort the n copies' vectors lane by lane with an odd-even
+                // transposition network, then read the middle.
+                var vectors = [SIMD16<UInt8>](repeating: .zero, count: n)
+                var offset = 0
+                while offset + 16 <= byteCount {
+                    for k in 0..<n {
+                        vectors[k] = UnsafeRawPointer(planes[k].baseAddress! + offset).loadUnaligned(as: SIMD16<UInt8>.self)
                     }
+                    Self.sort(&vectors)
+                    UnsafeMutableRawPointer(output.baseAddress! + offset)
+                        .storeBytes(of: Self.middle(vectors), as: SIMD16<UInt8>.self)
+                    offset += 16
+                }
+                for index in offset..<byteCount {
+                    var values = planes.map { SIMD16<UInt8>(repeating: $0[index]) }
+                    Self.sort(&values)
+                    output[index] = Self.middle(values)[0]
                 }
             }
         }
         return CourtLineImage(width: width, height: height, pixels: out)
+    }
+
+    private static func sort(_ vectors: inout [SIMD16<UInt8>]) {
+        let n = vectors.count
+        for round in 0..<n {
+            var j = round % 2
+            while j + 1 < n {
+                let a = vectors[j], b = vectors[j + 1]
+                vectors[j] = pointwiseMin(a, b)
+                vectors[j + 1] = pointwiseMax(a, b)
+                j += 2
+            }
+        }
+    }
+
+    private static func middle(_ sorted: [SIMD16<UInt8>]) -> SIMD16<UInt8> {
+        let n = sorted.count
+        guard n % 2 == 0 else { return sorted[n / 2] }
+        let a = sorted[n / 2 - 1], b = sorted[n / 2]
+        return (a | b) &- ((a ^ b) &>> 1)
     }
 
     private static func rgb(of buffer: CVPixelBuffer, width: Int, height: Int) -> [UInt8]? {
