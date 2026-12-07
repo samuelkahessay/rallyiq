@@ -22,7 +22,6 @@ import sys
 from pathlib import Path
 
 import numpy as np
-import torch
 from PIL import Image, ImageDraw
 
 HERE = Path(__file__).resolve().parent
@@ -30,7 +29,8 @@ sys.path.insert(0, str(HERE))
 
 import court_net  # noqa: E402
 import fit_court  # noqa: E402
-from train_court import letterbox_image, read_pose_label  # noqa: E402
+
+# PyTorch is imported only where a model runs, so the court geometry checks below work without it.
 
 # The app's gates (RallyIQ/Services/CourtCalibrator.swift, CalibrationData).
 MIN_CONFIDENCE = 0.5
@@ -40,6 +40,7 @@ COURT_CORNERS_M = [(0.0, 0.0), (fit_court.W_M, 0.0), (fit_court.W_M, fit_court.L
 
 
 def load_model(weights, device="cpu"):
+    import torch
     state = torch.load(weights, map_location="cpu")
     model = court_net.build_model(state.get("width", 1.0))
     model.load_state_dict(state["model"])
@@ -48,6 +49,8 @@ def load_model(weights, device="cpu"):
 
 def predict(model, img, device="cpu"):
     """PIL image -> `{landmark: (x, y, confidence)}` in source pixels, for every landmark."""
+    import torch
+    from train_court import letterbox_image
     x = torch.from_numpy(letterbox_image(img)[None]).to(device)
     with torch.no_grad():
         heatmaps = model(x)[0].cpu().numpy()
@@ -193,6 +196,7 @@ def draw_overlay(img, prediction, fit):
 
 def evaluate_dataset(model, root, split, device):
     """Keypoint error and lock quality over a labeled dataset. Errors are in 1080p-equivalent pixels."""
+    from train_court import read_pose_label
     root = Path(root)
     errors, divergences, floor, frames, locks, wrong_locks, missed, false_pos = [], [], [], 0, 0, 0, 0, 0
     for image_path in sorted((root / "images" / split).glob("*.jpg")):
