@@ -275,7 +275,9 @@ struct VisionCourtPlayerDetector: CourtPlayerDetecting {
         }
     }
 
-    private static func detections(
+    /// Not private: the identity replay test feeds it poses cached on a Mac, because the iOS
+    /// Simulator cannot run the body-pose request.
+    static func detections(
         from poses: [CourtPlayerPose],
         in frame: CameraFrame,
         sourceSize: CGSize
