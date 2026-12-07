@@ -58,7 +58,11 @@ final class LiveVisionEngine {
     /// `.fair` mid-tier steps the cadence up before the device is fully throttled. Evaluated
     /// when the taps are (re)built, so a lens change picks up the current thermal tier.
     private var courtDetectionInterval: TimeInterval {
-        ThermalCadence.current.interval(base: 0.18, fair: 0.24, stressed: 0.3)
+        Self.courtDetectionInterval(for: .current)
+    }
+
+    nonisolated static func courtDetectionInterval(for cadence: ThermalCadence) -> TimeInterval {
+        cadence.interval(base: 0.18, fair: 0.24, stressed: 0.3)
     }
 
     init(lens: Lens) {

@@ -97,6 +97,7 @@
 		FACECAFE0006D23E4B598F06 /* CourtKeypointDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = FACECAFE0005D23E4B598F05 /* CourtKeypointDetector.swift */; };
 		FACECAFE0008D23E4B598F08 /* CourtCalibrator.swift in Sources */ = {isa = PBXBuildFile; fileRef = FACECAFE0007D23E4B598F07 /* CourtCalibrator.swift */; };
 		FACECAFE000AD23E4B598F0A /* CourtCalibratorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FACECAFE0009D23E4B598F09 /* CourtCalibratorTests.swift */; };
+		C0DE4E9A1A7B2C3D4E5F6072 /* CourtLockReplayTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE4E9A1A7B2C3D4E5F6071 /* CourtLockReplayTests.swift */; };
 		FACECAFE000CD23E4B598F0C /* CourtKeypointDetectorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FACECAFE000BD23E4B598F0B /* CourtKeypointDetectorTests.swift */; };
 		FACECAFE0010D23E4B598F10 /* CourtAutoCalibrationFeed.swift in Sources */ = {isa = PBXBuildFile; fileRef = FACECAFE000FD23E4B598F0F /* CourtAutoCalibrationFeed.swift */; };
 		FACECAFE0012D23E4B598F12 /* CourtAutoCalibrationFeedTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FACECAFE0011D23E4B598F11 /* CourtAutoCalibrationFeedTests.swift */; };
@@ -235,6 +236,7 @@
 		FACECAFE0005D23E4B598F05 /* CourtKeypointDetector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CourtKeypointDetector.swift; sourceTree = "<group>"; };
 		FACECAFE0007D23E4B598F07 /* CourtCalibrator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CourtCalibrator.swift; sourceTree = "<group>"; };
 		FACECAFE0009D23E4B598F09 /* CourtCalibratorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CourtCalibratorTests.swift; sourceTree = "<group>"; };
+		C0DE4E9A1A7B2C3D4E5F6071 /* CourtLockReplayTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CourtLockReplayTests.swift; sourceTree = "<group>"; };
 		FACECAFE000BD23E4B598F0B /* CourtKeypointDetectorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CourtKeypointDetectorTests.swift; sourceTree = "<group>"; };
 		FACECAFE000FD23E4B598F0F /* CourtAutoCalibrationFeed.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CourtAutoCalibrationFeed.swift; sourceTree = "<group>"; };
 		FACECAFE0011D23E4B598F11 /* CourtAutoCalibrationFeedTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CourtAutoCalibrationFeedTests.swift; sourceTree = "<group>"; };
@@ -443,6 +445,7 @@
 				000000000000000000000051 /* CalibrationDraftTests.swift */,
 				0000000000000000000000F5 /* CourtHomographyTests.swift */,
 				FACECAFE0009D23E4B598F09 /* CourtCalibratorTests.swift */,
+				C0DE4E9A1A7B2C3D4E5F6071 /* CourtLockReplayTests.swift */,
 				FACECAFE000BD23E4B598F0B /* CourtKeypointDetectorTests.swift */,
 				FACECAFE0011D23E4B598F11 /* CourtAutoCalibrationFeedTests.swift */,
 				FACECAFE0015D23E4B598F15 /* CourtPlayerDetectorTests.swift */,
@@ -746,6 +749,7 @@
 				000000000000000000000050 /* CalibrationDraftTests.swift in Sources */,
 				0000000000000000000000F4 /* CourtHomographyTests.swift in Sources */,
 				FACECAFE000AD23E4B598F0A /* CourtCalibratorTests.swift in Sources */,
+				C0DE4E9A1A7B2C3D4E5F6072 /* CourtLockReplayTests.swift in Sources */,
 				FACECAFE000CD23E4B598F0C /* CourtKeypointDetectorTests.swift in Sources */,
 				FACECAFE0012D23E4B598F12 /* CourtAutoCalibrationFeedTests.swift in Sources */,
 				FACECAFE0016D23E4B598F16 /* CourtPlayerDetectorTests.swift in Sources */,
