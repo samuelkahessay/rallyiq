@@ -64,6 +64,8 @@ python eval_court.py --weights "$RALLYIQ_DATA"/court-run/last.pt --dataset "$RAL
 python export_court_coreml.py --weights "$RALLYIQ_DATA"/court-run/last.pt
 ```
 
+To ship a model, publish its zipped package on Hugging Face and update the version and hash in `scripts/fetch-court-model`. Builds that only need the published model run that script instead of training.
+
 ## Add real footage
 
 Real clips may be trained on only if `docs/adr/0006-data-sourcing.md` allows it. Record each source and its license before you use it.

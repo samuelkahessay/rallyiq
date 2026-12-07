@@ -2,7 +2,7 @@
 
 The court keypoint model that gives an automatic Court Lock is a small heatmap network written for this project (`training/court/court_net.py`) and trained from scratch. It uses no pretrained backbone, so the weights carry no third-party license and no unknown training data. It is trained on synthetic courts rendered from the known court geometry, with CC0 photo textures, plus real footage that ADR 0006 permits: self-recorded, consented, or CC BY. Public videos under a standard license are used only in the evaluation set, which the repository stores as video IDs, timestamps and labels (`training/court/eval/`).
 
-The trained weights are not committed. The export tool writes `RallyIQ/Resources/CourtKeypointModel.mlpackage`, which git ignores, and a build phase compiles it into the app when it is present. A build without the package still works and falls back to manual Court Lock. The app accepts a model only if its metadata names the `heatmap-v1` contract and the frozen landmark order.
+The trained weights are not committed. They are published on Hugging Face (`skahessay/rallyiq-court-keypoints`, Apache-2.0). `scripts/fetch-court-model` downloads a pinned version, checks its hash, and writes `RallyIQ/Resources/CourtKeypointModel.mlpackage`, which git ignores; Xcode Cloud runs it after cloning. A build phase compiles the package into the app when it is present. A build without the package still works and falls back to manual Court Lock. The app accepts a model only if its metadata names the `heatmap-v1` contract and the frozen landmark order.
 
 ## Considered Options
 
@@ -13,5 +13,5 @@ The trained weights are not committed. The export tool writes `RallyIQ/Resources
 ## Consequences
 
 - Every source of real training footage must be recorded with its license before it is used. A model trained on footage outside ADR 0006 cannot be untrained.
-- A release build needs the model package from outside the repository. Where the release pipeline gets it is not decided yet.
+- A release build downloads the model at build time, so it depends on Hugging Face being reachable. Shipping a new model means publishing it and changing the version and hash in `scripts/fetch-court-model`.
 - Accuracy depends on how realistic the synthetic renderer is, so the renderer is part of the model.
