@@ -155,7 +155,7 @@ final class VisionCourtKeypointDetector: CourtKeypointDetecting, @unchecked Send
         bundle: Bundle = .main
     ) -> (model: VNCoreMLModel, inputSize: Double)? {
         guard let url = bundle.url(forResource: name, withExtension: "mlmodelc"),
-              let core = try? MLModel(contentsOf: url) else { return nil }
+              let core = try? MLModel(contentsOf: url, configuration: modelConfiguration) else { return nil }
         let description = core.modelDescription
         guard let inputSize = validatedInputSize(from: description),
               isContractCompatible(metadata: description.metadata) else {
@@ -163,6 +163,17 @@ final class VisionCourtKeypointDetector: CourtKeypointDetecting, @unchecked Send
         }
         guard let vision = try? VNCoreMLModel(for: core) else { return nil }
         return (vision, inputSize)
+    }
+
+    /// The iOS Simulator runs Core ML's GPU path through the host's Metal, and for this float16
+    /// model it returns all-zero heatmaps, so the simulator never found a keypoint and never locked.
+    /// Its CPU path returns the exported model's heatmaps. A device uses every compute unit.
+    private static var modelConfiguration: MLModelConfiguration {
+        let configuration = MLModelConfiguration()
+        #if targetEnvironment(simulator)
+        configuration.computeUnits = .cpuOnly
+        #endif
+        return configuration
     }
 
     /// The model's real square image-input side, or nil when it has no square image input.

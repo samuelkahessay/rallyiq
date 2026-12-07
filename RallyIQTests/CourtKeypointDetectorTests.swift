@@ -4,6 +4,7 @@ import CoreGraphics
 import CoreImage
 import CoreML
 import CoreVideo
+import Vision
 @testable import RallyIQ
 
 /// Exercises the `heatmap-v1` decode and metadata contract of VisionCourtKeypointDetector against
@@ -226,6 +227,70 @@ final class CourtKeypointDetectorTests: XCTestCase {
         )
 
         XCTAssertNil(observation)
+    }
+
+    // MARK: - Model input
+
+    /// The bundled model must produce heatmaps in the runtime the tests run in. The simulator's
+    /// Core ML GPU path returned all zeros for it, so automatic Court Lock never locked there.
+    func testBundledModelProducesHeatmaps() throws {
+        guard let loaded = VisionCourtKeypointDetector.loadValidatedModel(
+            named: VisionCourtKeypointDetector.bundledModelName
+        ) else {
+            throw XCTSkip("No court model in the app bundle; run scripts/fetch-court-model.")
+        }
+        // A red short line and half-court line meeting at a T on a grey floor.
+        let frame = try Self.makeTaggedFrame(primaries: kCVImageBufferColorPrimaries_ITU_R_709_2) { x, y in
+            (abs(y - 700) < 6 || (abs(x - 960) < 6 && y > 700)) ? (blue: 40, green: 40, red: 200) : (blue: 150, green: 160, red: 170)
+        }
+        let input = try XCTUnwrap(VisionCourtKeypointDetector().modelInput(for: frame))
+        let request = VNCoreMLRequest(model: loaded.model)
+        request.imageCropAndScaleOption = .scaleFill
+        try VNImageRequestHandler(cvPixelBuffer: input.pixelBuffer, orientation: .up).perform([request])
+        let heatmaps = try XCTUnwrap((request.results as? [VNCoreMLFeatureValueObservation])?
+            .first { $0.featureName == "heatmaps" }?.featureValue.multiArrayValue)
+        let shape = heatmaps.shape.map(\.intValue)
+        var peak = 0.0
+        for channel in 0..<shape[1] {
+            for row in 0..<shape[2] {
+                for col in 0..<shape[3] {
+                    peak = max(peak, heatmaps[[0, channel, row, col].map { NSNumber(value: $0) }].doubleValue)
+                }
+            }
+        }
+        XCTAssertGreaterThan(peak, 0.01, "the court model returned empty heatmaps")
+    }
+
+    /// A 1920x1080 32BGRA frame with the colour tags AVCapture attaches.
+    private static func makeTaggedFrame(
+        primaries: CFString,
+        pixel: (Int, Int) -> (blue: UInt8, green: UInt8, red: UInt8)
+    ) throws -> CameraFrame {
+        let width = 1920, height = 1080
+        var created: CVPixelBuffer?
+        let attributes: [String: Any] = [kCVPixelBufferIOSurfacePropertiesKey as String: [String: Any]()]
+        let status = CVPixelBufferCreate(nil, width, height, kCVPixelFormatType_32BGRA, attributes as CFDictionary, &created)
+        guard status == kCVReturnSuccess, let buffer = created else {
+            throw NSError(domain: "CourtKeypointDetectorTests", code: Int(status))
+        }
+        CVPixelBufferLockBaseAddress(buffer, [])
+        let base = CVPixelBufferGetBaseAddress(buffer)!
+        let bytesPerRow = CVPixelBufferGetBytesPerRow(buffer)
+        for y in 0..<height {
+            let row = base.advanced(by: y * bytesPerRow).assumingMemoryBound(to: UInt8.self)
+            for x in 0..<width {
+                let value = pixel(x, y)
+                row[x * 4] = value.blue
+                row[x * 4 + 1] = value.green
+                row[x * 4 + 2] = value.red
+                row[x * 4 + 3] = 255
+            }
+        }
+        CVPixelBufferUnlockBaseAddress(buffer, [])
+        CVBufferSetAttachment(buffer, kCVImageBufferColorPrimariesKey, primaries, .shouldPropagate)
+        CVBufferSetAttachment(buffer, kCVImageBufferTransferFunctionKey, kCVImageBufferTransferFunction_ITU_R_709_2, .shouldPropagate)
+        CVBufferSetAttachment(buffer, kCVImageBufferYCbCrMatrixKey, kCVImageBufferYCbCrMatrix_ITU_R_709_2, .shouldPropagate)
+        return CameraFrame(pixelBuffer: buffer, time: 0, orientation: .up)
     }
 
     private static func makeSolidPixelBuffer(width: Int, height: Int, gray: UInt8) throws -> CVPixelBuffer {
