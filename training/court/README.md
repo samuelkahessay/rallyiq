@@ -25,6 +25,7 @@ The model's input and output are the `heatmap-v1` contract, written at the top o
 | `train_court.py` | Trains the network from datasets on disk, or from frames rendered on the fly |
 | `eval_court.py` | Scores a checkpoint with the app's own Court Lock gates, on labeled or unlabeled frames |
 | `export_court_coreml.py` | Exports a checkpoint to the Core ML package the app loads |
+| `compare_swift_parity.py` | Compares the app's Swift detector with this reference on the same frames |
 | `synth_court.py` | Samples cameras and renders labeled synthetic court frames |
 | `synth_scene.py` | Draws one synthetic court scene: surfaces, glass, players, lighting |
 | `fetch_cc0_textures.py` | Downloads the CC0 photo textures the renderer uses |
@@ -80,6 +81,18 @@ python build_v0_dataset.py --out "$RALLYIQ_DATA"/court-real --clip clip.cal.json
 ## Evaluate
 
 `eval/court_eval_v1.jsonl` lists the evaluation frames as public video IDs, timestamps and our labels. The frames are fetched to your machine for evaluation only. Hold out whole clips and whole courts: a model is judged only on courts it was never trained on.
+
+To check the app itself, replay fixed-camera clips (frames plus a `cal.json`, the layout `eval_court.py --clips` reads) through the app's Court Lock pipeline in the simulator. Run it from the repository root, then compare the Swift detector with this reference:
+
+```sh
+TEST_RUNNER_RALLYIQ_COURT_CLIPS="$RALLYIQ_DATA"/court-clips TEST_RUNNER_RALLYIQ_COURT_REPLAY_OUT="$PWD"/replay \
+  xcodebuild test -project RallyIQ.xcodeproj -scheme RallyIQ \
+  -destination "platform=iOS Simulator,name=iPhone 17 Pro" -only-testing:RallyIQTests/CourtLockReplayTests
+python training/court/compare_swift_parity.py --weights run/last.pt --clips "$RALLYIQ_DATA"/court-clips \
+  --report replay/court-replay-court-clips.json
+```
+
+The test prints, per clip, the frames and seconds to Court Lock, the fit, and the floor error in centimetres against the clip's `cal.json`.
 
 ## Tests
 
