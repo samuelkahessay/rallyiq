@@ -52,55 +52,57 @@ struct CourtLineFrames: Sendable {
 
     /// The per-pixel, per-channel median of the copies, or nil with fewer than `minimumFrames`. With an
     /// even count it is the mean of the two middle values, rounded up.
+    ///
+    /// Every per-byte step is a vDSP call over a tile of bytes widened to `Float`, so the median
+    /// takes about as long in an unoptimized build as in an optimized one: Swift's own SIMD types
+    /// run lane by lane through generic calls without optimization, which took seconds.
     func median() -> CourtLineImage? {
         guard frames.count >= Self.minimumFrames else { return nil }
         let n = frames.count
         let byteCount = width * height * 3
+        let tile = Self.tileBytes
         var out = [UInt8](repeating: 0, count: byteCount)
+        // n lanes plus one spare, each `tile` floats.
+        var storage = [Float](repeating: 0, count: (n + 1) * tile)
         frames.map(\.pixels).withUnsafeBufferPointers { planes in
             out.withUnsafeMutableBufferPointer { output in
-                // Sixteen bytes at a time: sort the n copies' vectors lane by lane with an odd-even
-                // transposition network, then read the middle.
-                var vectors = [SIMD16<UInt8>](repeating: .zero, count: n)
-                var offset = 0
-                while offset + 16 <= byteCount {
-                    for k in 0..<n {
-                        vectors[k] = UnsafeRawPointer(planes[k].baseAddress! + offset).loadUnaligned(as: SIMD16<UInt8>.self)
+                storage.withUnsafeMutableBufferPointer { floats in
+                    var lanes = (0...n).map { floats.baseAddress! + $0 * tile }
+                    var offset = 0
+                    while offset < byteCount {
+                        let count = min(tile, byteCount - offset)
+                        let length = vDSP_Length(count)
+                        for k in 0..<n { vDSP_vfltu8(planes[k].baseAddress! + offset, 1, lanes[k], 1, length) }
+                        // Sort the n lanes element-wise with an odd-even transposition network. Each
+                        // compare-exchange writes the minimum to the spare lane and swaps it in.
+                        for round in 0..<n {
+                            var j = round % 2
+                            while j + 1 < n {
+                                vDSP_vmin(lanes[j], 1, lanes[j + 1], 1, lanes[n], 1, length)
+                                vDSP_vmax(lanes[j], 1, lanes[j + 1], 1, lanes[j + 1], 1, length)
+                                lanes.swapAt(j, n)
+                                j += 2
+                            }
+                        }
+                        var middle = lanes[n / 2]
+                        if n % 2 == 0 {
+                            // (a + b) / 2 + 1/2, truncated: the mean rounded up, exact in Float.
+                            var half: Float = 0.5
+                            vDSP_vadd(lanes[n / 2 - 1], 1, lanes[n / 2], 1, lanes[n], 1, length)
+                            vDSP_vsmsa(lanes[n], 1, &half, &half, lanes[n], 1, length)
+                            middle = lanes[n]
+                        }
+                        vDSP_vfixu8(middle, 1, output.baseAddress! + offset, 1, length)
+                        offset += count
                     }
-                    Self.sort(&vectors)
-                    UnsafeMutableRawPointer(output.baseAddress! + offset)
-                        .storeBytes(of: Self.middle(vectors), as: SIMD16<UInt8>.self)
-                    offset += 16
-                }
-                for index in offset..<byteCount {
-                    var values = planes.map { SIMD16<UInt8>(repeating: $0[index]) }
-                    Self.sort(&values)
-                    output[index] = Self.middle(values)[0]
                 }
             }
         }
         return CourtLineImage(width: width, height: height, pixels: out)
     }
 
-    private static func sort(_ vectors: inout [SIMD16<UInt8>]) {
-        let n = vectors.count
-        for round in 0..<n {
-            var j = round % 2
-            while j + 1 < n {
-                let a = vectors[j], b = vectors[j + 1]
-                vectors[j] = pointwiseMin(a, b)
-                vectors[j + 1] = pointwiseMax(a, b)
-                j += 2
-            }
-        }
-    }
-
-    private static func middle(_ sorted: [SIMD16<UInt8>]) -> SIMD16<UInt8> {
-        let n = sorted.count
-        guard n % 2 == 0 else { return sorted[n / 2] }
-        let a = sorted[n / 2 - 1], b = sorted[n / 2]
-        return (a | b) &- ((a ^ b) &>> 1)
-    }
+    /// Bytes per vDSP tile: n + 1 lanes of this many floats stay in cache.
+    private static let tileBytes = 4_096
 
     private static func rgb(of buffer: CVPixelBuffer, width: Int, height: Int) -> [UInt8]? {
         CVPixelBufferLockBaseAddress(buffer, .readOnly)
