@@ -1,0 +1,7 @@
+# Ball data and weights live in $RALLYIQ_DATA/ball, never here.
+__pycache__/
+.pytest_cache/
+*.pt
+*.onnx
+*.mlpackage
+*.jpg
