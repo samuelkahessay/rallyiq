@@ -34,6 +34,16 @@ The plan, in order:
 | `docs/adr/` | Architecture decisions and the reasons for them |
 | `GLOSSARY.md` | The domain terms used in code and in the app |
 
+## Models
+
+The app's models are trained from scratch with the tools in `training/` and published on Hugging Face under Apache-2.0. The weights are not in this repository.
+
+| Model | What it does | Formats | Where |
+|---|---|---|---|
+| Court keypoints, small (v0.1) | Finds the 10 floor landmarks of a squash court for automatic Court Lock. Floor error 3.9 cm median on held-out recordings, 0.3–2.7 cm after the app's line refinement. | Core ML, ONNX, TensorFlow Lite, safetensors | [huggingface.co/skahessay/squash-court-keypoint-s](https://huggingface.co/skahessay/squash-court-keypoint-s) |
+
+`scripts/fetch-court-model` downloads the pinned version into the app. The ball detector in `training/ball/` is not published yet.
+
 ## Build and test
 
 You need Xcode 27 or later. The app targets iOS 26.
