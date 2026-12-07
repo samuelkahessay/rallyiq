@@ -49,7 +49,7 @@ final class CourtLockReplayTests: XCTestCase {
         guard let rootPath = environment["RALLYIQ_COURT_CLIPS"], !rootPath.isEmpty else {
             throw XCTSkip("Set RALLYIQ_COURT_CLIPS to a directory of court clips to run the replay.")
         }
-        let colour = try FrameColour(environment["RALLYIQ_COURT_COLOR"].flatMap { $0.isEmpty ? nil : $0 } ?? "709")
+        let colour = try ReplayFrameColour(environment["RALLYIQ_COURT_COLOR"].flatMap { $0.isEmpty ? nil : $0 } ?? "709")
         guard VisionCourtKeypointDetector().isAvailable else {
             return XCTFail("No court model in the app bundle; run scripts/fetch-court-model first.")
         }
@@ -94,11 +94,11 @@ final class CourtLockReplayTests: XCTestCase {
 
     private func replay(
         _ clip: ReplayClip,
-        colour: FrameColour,
+        colour: ReplayFrameColour,
         interval: TimeInterval,
         medianURL: URL
     ) async throws -> ClipReport {
-        let buffers = try clip.frames.map { try Self.cameraPixelBuffer(contentsOf: $0, colour: colour) }
+        let buffers = try clip.frames.map { try ReplayFrames.cameraPixelBuffer(contentsOf: $0, colour: colour) }
         let truth = try XCTUnwrap(CourtHomographySolver.fit(landmarksPx: clip.truthLandmarksPx), "\(clip.name) truth")
 
         // Fed exactly as `LiveVisionEngine.startCourtAnalyzers` does.
@@ -266,78 +266,9 @@ final class CourtLockReplayTests: XCTestCase {
         CGImageDestinationAddImage(destination, cgImage, nil)
         guard CGImageDestinationFinalize(destination) else { throw ReplayError.unwritableMedian(url.lastPathComponent) }
     }
-
-    /// A JPEG decoded into an IOSurface-backed 32BGRA buffer, the format `LiveCamera` asks
-    /// AVCapture for. The decoded bytes are copied unconverted (the context uses the image's own
-    /// colour space) and the buffer carries the colour tags `colour` names.
-    private static func cameraPixelBuffer(contentsOf url: URL, colour: FrameColour) throws -> CVPixelBuffer {
-        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-              let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else {
-            throw ReplayError.unreadableFrame(url.lastPathComponent)
-        }
-        var created: CVPixelBuffer?
-        let attributes: [String: Any] = [kCVPixelBufferIOSurfacePropertiesKey as String: [String: Any]()]
-        guard CVPixelBufferCreate(nil, image.width, image.height, kCVPixelFormatType_32BGRA,
-                                  attributes as CFDictionary, &created) == kCVReturnSuccess,
-              let buffer = created else {
-            throw ReplayError.unreadableFrame(url.lastPathComponent)
-        }
-        CVPixelBufferLockBaseAddress(buffer, [])
-        defer { CVPixelBufferUnlockBaseAddress(buffer, []) }
-        guard let context = CGContext(
-            data: CVPixelBufferGetBaseAddress(buffer),
-            width: image.width,
-            height: image.height,
-            bitsPerComponent: 8,
-            bytesPerRow: CVPixelBufferGetBytesPerRow(buffer),
-            space: image.colorSpace ?? CGColorSpace(name: CGColorSpace.sRGB)!,
-            bitmapInfo: CGImageAlphaInfo.noneSkipFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
-        ) else {
-            throw ReplayError.unreadableFrame(url.lastPathComponent)
-        }
-        context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
-        colour.tag(buffer)
-        return buffer
-    }
-}
-
-/// The colour tags a replayed frame carries, standing in for the tags AVCapture attaches.
-private enum FrameColour: String {
-    case rec709 = "709"
-    case sRGB = "srgb"
-    case displayP3 = "p3"
-    case none
-
-    init(_ raw: String) throws {
-        guard let value = FrameColour(rawValue: raw) else { throw ReplayError.unknownColour(raw) }
-        self = value
-    }
-
-    func tag(_ buffer: CVPixelBuffer) {
-        let primaries: CFString
-        let transfer: CFString
-        switch self {
-        case .none:
-            return
-        case .rec709:
-            primaries = kCVImageBufferColorPrimaries_ITU_R_709_2
-            transfer = kCVImageBufferTransferFunction_ITU_R_709_2
-        case .sRGB:
-            primaries = kCVImageBufferColorPrimaries_ITU_R_709_2
-            transfer = kCVImageBufferTransferFunction_sRGB
-        case .displayP3:
-            primaries = kCVImageBufferColorPrimaries_P3_D65
-            transfer = kCVImageBufferTransferFunction_sRGB
-        }
-        CVBufferSetAttachment(buffer, kCVImageBufferColorPrimariesKey, primaries, .shouldPropagate)
-        CVBufferSetAttachment(buffer, kCVImageBufferTransferFunctionKey, transfer, .shouldPropagate)
-        CVBufferSetAttachment(buffer, kCVImageBufferYCbCrMatrixKey, kCVImageBufferYCbCrMatrix_ITU_R_709_2, .shouldPropagate)
-    }
 }
 
 private enum ReplayError: Error {
-    case unreadableFrame(String)
-    case unknownColour(String)
     case badCalibration(String)
     case unwritableMedian(String)
 }
@@ -356,17 +287,7 @@ private struct ReplayClip {
             let frames = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
                 .filter { $0.pathExtension.lowercased() == "jpg" }
                 .sorted { $0.lastPathComponent < $1.lastPathComponent }
-            let data = try Data(contentsOf: directory.appendingPathComponent("cal.json"))
-            guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-                  let landmarks = json["landmarks_px"] as? [String: Any] else {
-                throw ReplayError.badCalibration(directory.lastPathComponent)
-            }
-            var truth: [CalibrationLandmark: CourtPoint] = [:]
-            for (key, value) in landmarks {
-                guard let landmark = CalibrationLandmark(rawValue: key),
-                      let point = value as? [Double], point.count == 2 else { continue }
-                truth[landmark] = CourtPoint(x: point[0], y: point[1])
-            }
+            let truth = try ReplayFrames.landmarks(inCalibrationAt: directory.appendingPathComponent("cal.json"))
             return ReplayClip(name: directory.lastPathComponent, frames: frames, truthLandmarksPx: truth)
         }
     }
