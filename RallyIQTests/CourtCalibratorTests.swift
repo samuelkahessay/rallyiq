@@ -28,6 +28,14 @@ final class CourtCalibratorTests: XCTestCase {
         SIMD3<Double>(1, 4, 0),
         SIMD3<Double>(500, 500, 1)
     ))
+    // A camera 0.3 m behind the back wall, 1.3 m up, tilted 18° down, focal 1200 px: all ten
+    // landmarks are in the 1920x1080 frame, but the back corners project to y ≈ 2538, about
+    // 1,460 px below it, and thousands of pixels to either side.
+    private let closeBehindBackWallH = simd_double3x3(columns: (
+        SIMD3<Double>(120.4839, 0, 0),
+        SIMD3<Double>(-91.6696, -14.3326, -0.0955),
+        SIMD3<Double>(574.4516, 314.7859, 1)
+    ))
     private let sourceSize = CGSize(width: 1920, height: 1080)
 
     private func project(_ court: SIMD2<Double>, using h: simd_double3x3) -> CourtPoint {
@@ -312,6 +320,62 @@ final class CourtCalibratorTests: XCTestCase {
         _ = await calibrator.ingest(frame(at: 1.6), sourceSize: sourceSize)
         let callsInWindow = await fake.callCount
         XCTAssertEqual(callsInWindow, 2, "trust window refreshed after a passing re-check")
+    }
+
+    func testStillCameraCloseBehindBackWallPassesEveryRecheckDespiteLandmarkJitter() async {
+        // Close behind the back wall, 2 px of landmark jitter swings the far-off-frame back
+        // corners by hundreds of pixels while the court in view moves by a few. A still camera
+        // must pass every re-check: never pause tracking, never swap the held fit.
+        let backCorner = project(SIMD2(0, Double(SquashCourtGeometry.courtLengthM)), using: closeBehindBackWallH)
+        XCTAssertGreaterThan(backCorner.y - sourceSize.height, 1000, "fixture: back corners far below the frame")
+
+        let recheckCycles = 6
+        let jitter = makeNoise()
+        let queue = [observation(using: closeBehindBackWallH)]
+            + (0..<recheckCycles).map { _ in observation(using: closeBehindBackWallH, noise: { 2 * jitter() }) }
+        let calibrator = CourtCalibrator(
+            detector: FakeCourtKeypointDetector(queue: queue),
+            configuration: .init(warmupFrames: 1, lockHoldFrames: 1, recheckInterval: 1.0, recheckWarmupFrames: 1)
+        )
+
+        let lock = await calibrator.ingest(frame(at: 0.0), sourceSize: sourceSize)
+        guard case .locked(let held) = lock else { return XCTFail("expected a lock, got \(lock)") }
+
+        for cycle in 1...recheckCycles {
+            let state = await calibrator.ingest(frame(at: Double(cycle) * 1.5), sourceSize: sourceSize)
+            guard case .locked(let fit) = state else {
+                return XCTFail("re-check \(cycle) on a still camera must stay .locked, got \(state)")
+            }
+            XCTAssertEqual(fit.homography, held.homography, "re-check \(cycle) swapped the held fit")
+        }
+    }
+
+    func testCloseBehindBackWallCameraShiftIsSwappedAfterSustainedDivergence() async {
+        // A real bump moves the visible court by 60 px, past the 40 px tolerance. It must still
+        // pause tracking and then swap after the sustained-divergence count.
+        let shift = simd_double3x3(columns: (SIMD3(1, 0, 0), SIMD3(0, 1, 0), SIMD3(48, 36, 1)))
+        let shiftedH = shift * closeBehindBackWallH
+        let swapAfter = CourtCalibrator.Configuration().recheckDivergenceFramesBeforeSwap
+        let calibrator = CourtCalibrator(
+            detector: FakeCourtKeypointDetector(queue: [observation(using: closeBehindBackWallH)]
+                + Array(repeating: observation(using: shiftedH), count: swapAfter)),
+            configuration: .init(warmupFrames: 1, lockHoldFrames: 1, recheckInterval: 1.0, recheckWarmupFrames: 1)
+        )
+
+        let lock = await calibrator.ingest(frame(at: 0.0), sourceSize: sourceSize)
+        guard case .locked(let held) = lock else { return XCTFail("expected a lock, got \(lock)") }
+
+        for index in 1..<swapAfter {
+            let state = await calibrator.ingest(frame(at: 1.5 + Double(index) * 0.1), sourceSize: sourceSize)
+            XCTAssertEqual(state, .rechecking(held: held), "divergent frame \(index) pauses on the held fit")
+        }
+        let swapped = await calibrator.ingest(frame(at: 1.5 + Double(swapAfter) * 0.1), sourceSize: sourceSize)
+        guard case .locked(let fit) = swapped else { return XCTFail("expected a swap, got \(swapped)") }
+        let tCourt = SIMD2(Double(SquashCourtGeometry.tPointM.x), Double(SquashCourtGeometry.tPointM.y))
+        let moved = fit.homography.pixel(forCourtMeters: tCourt)
+        let expected = project(tCourt, using: shiftedH)
+        XCTAssertEqual(moved.x, expected.x, accuracy: 1)
+        XCTAssertEqual(moved.y, expected.y, accuracy: 1)
     }
 
     func testOcclusionKeepsHeldLockThenFallsBackAfterSustainedLoss() async {
