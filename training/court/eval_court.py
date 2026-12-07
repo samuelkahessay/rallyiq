@@ -96,10 +96,25 @@ def fit_prediction(prediction):
     return H, inliers, rms, lockable
 
 
-def court_divergence_px(H_a, H_b):
-    """Largest gap between two fits over the court corners and the T, in pixels."""
-    return max(float(np.linalg.norm(fit_court._apply(H_a, m) - fit_court._apply(H_b, m)))
-               for m in COURT_CORNERS_M)
+# Floor points where two fits are compared: a grid over the whole court.
+DIVERGENCE_GRID_M = [(x, y) for x in np.linspace(0, fit_court.W_M, 5) for y in np.linspace(0, fit_court.L_M, 9)]
+
+
+def court_divergence_px(H_a, H_b, size):
+    """Largest gap, in pixels, between two fits over the floor points `H_b` puts inside the
+    `size` (width, height) frame.
+
+    Points outside the frame are left out: when the camera sits close behind the back wall, the
+    back corners project far outside the image, where two fits that agree on everything visible
+    can still differ by tens of pixels. Returns infinity when no grid point is in view.
+    """
+    width, height = size
+    gaps = []
+    for m in DIVERGENCE_GRID_M:
+        pb = fit_court._apply(H_b, m)
+        if 0 <= pb[0] <= width and 0 <= pb[1] <= height:
+            gaps.append(float(np.linalg.norm(fit_court._apply(H_a, m) - pb)))
+    return max(gaps) if gaps else float("inf")
 
 
 # Floor positions spread over the court, in metres, where a fit's error is measured.
@@ -186,7 +201,7 @@ def evaluate_dataset(model, root, split, device):
         if fit is not None and fit[3]:
             locks += 1
             if truth_fit is not None:
-                divergence = court_divergence_px(fit[0], truth_fit[0]) * to_1080
+                divergence = court_divergence_px(fit[0], truth_fit[0], img.size) * to_1080
                 divergences.append(divergence)
                 wrong_locks += divergence > 60
                 floor.append(floor_error_m(fit[0], truth_fit[0])[0])

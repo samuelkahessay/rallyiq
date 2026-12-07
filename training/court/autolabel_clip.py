@@ -58,7 +58,7 @@ def label_clip(model, frame_paths, max_rms_frac=0.008, agree_frac=0.03, min_agre
     # Frames that lock on their own must mostly land on the clip's court. A moving camera, or a
     # second court in view, shows up here as locks that disagree.
     frame_fits = [f for f in (fit_prediction(p) for p in predictions) if f is not None and f[3]]
-    agreeing = sum(1 for f in frame_fits if court_divergence_px(f[0], H) <= agree_frac * longest)
+    agreeing = sum(1 for f in frame_fits if court_divergence_px(f[0], H, size) <= agree_frac * longest)
     if agreeing < max(3, min_agreeing * len(frame_fits)):
         return None, f"only {agreeing} of {len(frame_fits)} locking frames agree with the clip's court", middle, median, fit
 

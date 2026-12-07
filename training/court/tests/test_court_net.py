@@ -94,3 +94,16 @@ def test_relight_leaves_the_letterbox_padding_untouched():
     assert torch.equal(out[:, :, :105], x[:, :, :105])
     assert torch.equal(out[:, :, 375:], x[:, :, 375:])
     assert not torch.equal(out[:, :, 105:375], x[:, :, 105:375])
+
+
+def test_divergence_ignores_court_points_outside_the_frame():
+    import eval_court
+    # A camera close behind the back wall: the visible floor fits, the back corners are far off-frame.
+    truth = {"front_left": [700, 300], "front_right": [1220, 300], "short_left_wall": [300, 700],
+             "t_point": [960, 700], "short_right_wall": [1620, 700], "service_center_rear": [960, 900]}
+    H, _, _ = fit_court.fit(truth)
+    nudged = {n: [x + (2 if i % 2 else -2), y + 2] for i, (n, (x, y)) in enumerate(truth.items())}
+    H_nudged, _, _ = fit_court.fit(nudged)
+    back_corner_gap = float(np.linalg.norm(fit_court._apply(H_nudged, (0, fit_court.L_M)) - fit_court._apply(H, (0, fit_court.L_M))))
+    in_view_gap = eval_court.court_divergence_px(H_nudged, H, (1920, 1080))
+    assert in_view_gap < 10 < back_corner_gap
