@@ -59,21 +59,37 @@ def predict(model, img, device="cpu"):
 
 
 def is_plausible_court(H):
-    """Port of `CourtHomography.projectsPlausibleCourt`: a convex court that stays below the horizon."""
-    projected, horizon = [], 0.0
-    for x, y in COURT_CORNERS_M[:4]:
-        v = H @ np.array([x, y, 1.0])
-        if abs(v[2]) < 1e-9:
-            return False
-        sign = 1.0 if v[2] > 0 else -1.0
-        if horizon == 0:
-            horizon = sign
-        elif sign != horizon:
-            return False
-        projected.append(v[:2] / v[2])
+    """Port of `CourtHomography.projectsPlausibleCourt`: the landmarks lie in front of the camera,
+    and the part of the court in front of the camera projects to a convex, consistently wound shape.
+
+    A camera close behind the back wall with a wide lens can have a back corner of the court
+    behind it while every landmark is in view; that court is real, so only the part in front is
+    judged. A fit to non-floor features (glass bars, wall corners) puts landmarks behind the
+    camera or folds the court, and is rejected.
+    """
+    def w(x, y):
+        return float(H[2] @ np.array([x, y, 1.0]))
+
+    landmark_w = [w(*fit_court.LANDMARKS_M[n]) for n in fit_court.ORDER]
+    if min(abs(v) for v in landmark_w) < 1e-9 or len({v > 0 for v in landmark_w}) != 1:
+        return False
+    front = 1.0 if landmark_w[0] > 0 else -1.0
+    eps = 1e-3 * max(abs(v) for v in landmark_w)
+    corners = [np.array(c, float) for c in COURT_CORNERS_M[:4]]
+    visible = []
+    for i in range(4):  # clip the court to the half-plane in front of the camera
+        a, b = corners[i], corners[(i + 1) % 4]
+        wa, wb = front * w(*a), front * w(*b)
+        if wa > eps:
+            visible.append(a)
+        if (wa > eps) != (wb > eps):
+            visible.append(a + (eps - wa) / (wb - wa) * (b - a))
+    if len(visible) < 3:
+        return False
+    projected = [fit_court._apply(H, p) for p in visible]
     winding = 0.0
-    for i in range(4):
-        a, b, c = projected[i], projected[(i + 1) % 4], projected[(i + 2) % 4]
+    for i in range(len(projected)):
+        a, b, c = projected[i], projected[(i + 1) % len(projected)], projected[(i + 2) % len(projected)]
         cross = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
         if abs(cross) < 1e-6:
             return False

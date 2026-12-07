@@ -107,3 +107,31 @@ def test_divergence_ignores_court_points_outside_the_frame():
     back_corner_gap = float(np.linalg.norm(fit_court._apply(H_nudged, (0, fit_court.L_M)) - fit_court._apply(H, (0, fit_court.L_M))))
     in_view_gap = eval_court.court_divergence_px(H_nudged, H, (1920, 1080))
     assert in_view_gap < 10 < back_corner_gap
+
+
+def _camera_homography(eye, target, roll_deg=0.0, vfov_deg=95.0, size=(1080, 1920)):
+    import synth_court
+    K = synth_court.intrinsics(size[0], size[1], vfov_deg)
+    R, t = synth_court.look_at_extrinsics(np.array(eye, float), np.array(target, float))
+    return K @ np.column_stack([R[:, 0], R[:, 1], t])  # floor plane z = 0
+
+
+def test_plausible_court_with_a_back_corner_behind_a_wide_camera():
+    import eval_court
+    # Ultra-wide phone just behind the back wall, turned toward the right wall: the back-left
+    # corner is behind the camera, every landmark is in front.
+    H = _camera_homography(eye=(3.6, fit_court.L_M + 0.15, 1.65), target=(5.0, 2.0, 0.6))
+    w_back_left = (H @ np.array([0.0, fit_court.L_M, 1.0]))[2]
+    w_t = (H @ np.array([*fit_court.LANDMARKS_M["t_point"], 1.0]))[2]
+    assert w_back_left * w_t < 0
+    assert eval_court.is_plausible_court(H)
+
+
+def test_court_with_landmarks_behind_the_camera_is_not_plausible():
+    import eval_court
+    behind_the_wall = _camera_homography(eye=(3.2, fit_court.L_M + 2.0, 2.0), target=(3.2, 4.0, 0.0))
+    assert eval_court.is_plausible_court(behind_the_wall)
+    # A fit that puts the camera on the court facing the front wall leaves the service-box
+    # landmarks behind it, the way a fit to glass bars or a wall corner can.
+    on_the_court = _camera_homography(eye=(3.2, 6.0, 1.6), target=(3.2, 0.0, 1.0))
+    assert not eval_court.is_plausible_court(on_the_court)
