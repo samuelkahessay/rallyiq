@@ -131,6 +131,9 @@
 		FACECAFE0044D23E4B598F44 /* MetricConceptMapTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FACECAFE0043D23E4B598F43 /* MetricConceptMapTests.swift */; };
 		FB036854289F5CD592AD4962 /* RuntimeLoopModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89AA34E94DCF517DDB34E586 /* RuntimeLoopModels.swift */; };
 		FEFAD4D91DA33A3836C3CBC5 /* CourtSignalExtractorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 855A1C2DBC4B1A617BD081EE /* CourtSignalExtractorTests.swift */; };
+		C0DE11AE00000000000000A2 /* CourtLineRefiner.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE11AE00000000000000A1 /* CourtLineRefiner.swift */; };
+		C0DE11AE00000000000000A4 /* CourtLineFrames.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE11AE00000000000000A3 /* CourtLineFrames.swift */; };
+		C0DE11AE00000000000000A6 /* CourtLineRefinerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE11AE00000000000000A5 /* CourtLineRefinerTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -269,6 +272,9 @@
 		FACECAFE0041D23E4B598F41 /* CoachingDirectorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachingDirectorTests.swift; sourceTree = "<group>"; };
 		FACECAFE0043D23E4B598F43 /* MetricConceptMapTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MetricConceptMapTests.swift; sourceTree = "<group>"; };
 		FFF516B41E6E4B66BDE3F8AB /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		C0DE11AE00000000000000A1 /* CourtLineRefiner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CourtLineRefiner.swift; sourceTree = "<group>"; };
+		C0DE11AE00000000000000A3 /* CourtLineFrames.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CourtLineFrames.swift; sourceTree = "<group>"; };
+		C0DE11AE00000000000000A5 /* CourtLineRefinerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CourtLineRefinerTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -348,6 +354,8 @@
 				76A6F2D7D23E4B598FB56258 /* VisionPoseEstimator.swift */,
 				FACECAFE0005D23E4B598F05 /* CourtKeypointDetector.swift */,
 				FACECAFE0007D23E4B598F07 /* CourtCalibrator.swift */,
+				C0DE11AE00000000000000A3 /* CourtLineFrames.swift */,
+				C0DE11AE00000000000000A1 /* CourtLineRefiner.swift */,
 				FACECAFE000FD23E4B598F0F /* CourtAutoCalibrationFeed.swift */,
 				FACECAFE0013D23E4B598F13 /* CourtPlayerDetector.swift */,
 				FACECAFE0019D23E4B598F19 /* CourtTrackingModels.swift */,
@@ -445,6 +453,7 @@
 				000000000000000000000051 /* CalibrationDraftTests.swift */,
 				0000000000000000000000F5 /* CourtHomographyTests.swift */,
 				FACECAFE0009D23E4B598F09 /* CourtCalibratorTests.swift */,
+				C0DE11AE00000000000000A5 /* CourtLineRefinerTests.swift */,
 				C0DE4E9A1A7B2C3D4E5F6071 /* CourtLockReplayTests.swift */,
 				FACECAFE000BD23E4B598F0B /* CourtKeypointDetectorTests.swift */,
 				FACECAFE0011D23E4B598F11 /* CourtAutoCalibrationFeedTests.swift */,
@@ -661,6 +670,8 @@
 				D1CA736B74A74C3E9522BFDC /* VisionPoseEstimator.swift in Sources */,
 				FACECAFE0006D23E4B598F06 /* CourtKeypointDetector.swift in Sources */,
 				FACECAFE0008D23E4B598F08 /* CourtCalibrator.swift in Sources */,
+				C0DE11AE00000000000000A4 /* CourtLineFrames.swift in Sources */,
+				C0DE11AE00000000000000A2 /* CourtLineRefiner.swift in Sources */,
 				FACECAFE0010D23E4B598F10 /* CourtAutoCalibrationFeed.swift in Sources */,
 				FACECAFE0014D23E4B598F14 /* CourtPlayerDetector.swift in Sources */,
 				FACECAFE001AD23E4B598F1A /* CourtTrackingModels.swift in Sources */,
@@ -749,6 +760,7 @@
 				000000000000000000000050 /* CalibrationDraftTests.swift in Sources */,
 				0000000000000000000000F4 /* CourtHomographyTests.swift in Sources */,
 				FACECAFE000AD23E4B598F0A /* CourtCalibratorTests.swift in Sources */,
+				C0DE11AE00000000000000A6 /* CourtLineRefinerTests.swift in Sources */,
 				C0DE4E9A1A7B2C3D4E5F6072 /* CourtLockReplayTests.swift in Sources */,
 				FACECAFE000CD23E4B598F0C /* CourtKeypointDetectorTests.swift in Sources */,
 				FACECAFE0012D23E4B598F12 /* CourtAutoCalibrationFeedTests.swift in Sources */,
