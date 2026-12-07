@@ -103,7 +103,10 @@ final class VisionCourtKeypointDetector: CourtKeypointDetecting, @unchecked Send
         expectedModelInputSize: Double = 480  // fallback only when no model is bundled (v1 = 480)
     ) {
         self.minimumKeypointConfidence = minimumKeypointConfidence
-        self.ciContext = CIContext()
+        // No colour management: the model was trained on the raw bytes of non-colour-managed
+        // decodes, so the frame's bytes must reach it unconverted whatever colour tags the camera
+        // attaches (Rec. 709 or Display P3), and the pad must be exactly the training grey.
+        self.ciContext = CIContext(options: [.workingColorSpace: NSNull()])
         // Read the model's real input side and contract metadata at load rather than trusting a
         // hardcoded 480: a re-export at another size would silently mis-scale every keypoint, and
         // a model with another landmark order would silently mis-map them. On any mismatch we
@@ -390,20 +393,21 @@ final class VisionCourtKeypointDetector: CourtKeypointDetecting, @unchecked Send
 
         let background = CIImage(color: CIColor(red: 114 / 255, green: 114 / 255, blue: 114 / 255))
             .cropped(to: CGRect(x: 0, y: 0, width: geometry.modelInputSize, height: geometry.modelInputSize))
+        // A 1080p frame shrinks about 4x. A plain affine scale samples between source pixels and
+        // drops court lines thinner than a model pixel; Lanczos averages them in, as the training
+        // resize (`letterbox_bytes`) does.
         let image = source
-            .transformed(by: CGAffineTransform(scaleX: geometry.scale, y: geometry.scale))
+            .applyingFilter("CILanczosScaleTransform", parameters: [
+                kCIInputScaleKey: geometry.scale,
+                kCIInputAspectRatioKey: 1,
+            ])
             .transformed(by: CGAffineTransform(translationX: geometry.paddingX, y: geometry.paddingY))
         let composited = image.composited(over: background)
-        // Render into the source frame's own colorspace instead of forcing deviceRGB. The
-        // camera delivers wide-gamut Display P3 buffers, and converting P3→sRGB here gamut-clips the
-        // saturated red calibration lines the model keys on — and diverges from the
-        // non-color-managed training decode. Rendering in the buffer's own space performs no gamut
-        // conversion, keeping the red signal intact end to end.
         ciContext.render(
             composited,
             to: output,
             bounds: CGRect(x: 0, y: 0, width: geometry.modelInputSize, height: geometry.modelInputSize),
-            colorSpace: source.colorSpace ?? CGColorSpaceCreateDeviceRGB()
+            colorSpace: nil
         )
         return output
     }

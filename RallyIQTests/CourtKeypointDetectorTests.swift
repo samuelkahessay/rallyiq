@@ -231,6 +231,36 @@ final class CourtKeypointDetectorTests: XCTestCase {
 
     // MARK: - Model input
 
+    /// The pad must be the grey the model was trained on (`PAD_VALUE` = 114) and the picture's bytes
+    /// must reach the model unchanged, whatever colour tags the camera puts on its buffers.
+    func testModelInputKeepsTrainingGreyPadAndFrameBytesUnderCameraColourTags() throws {
+        let detector = VisionCourtKeypointDetector()
+        for primaries in [kCVImageBufferColorPrimaries_ITU_R_709_2, kCVImageBufferColorPrimaries_P3_D65] {
+            let frame = try Self.makeTaggedFrame(primaries: primaries) { _, _ in (blue: 40, green: 40, red: 200) }
+            let input = try XCTUnwrap(detector.modelInput(for: frame))
+            let pad = Self.pixel(input.pixelBuffer, x: 240, y: 10)
+            let picture = Self.pixel(input.pixelBuffer, x: 240, y: 240)
+            XCTAssertEqual(pad.red, 114, accuracy: 1, "pad under \(primaries)")
+            XCTAssertEqual(pad.green, 114, accuracy: 1, "pad under \(primaries)")
+            XCTAssertEqual(pad.blue, 114, accuracy: 1, "pad under \(primaries)")
+            XCTAssertEqual(picture.red, 200, accuracy: 1, "picture under \(primaries)")
+            XCTAssertEqual(picture.green, 40, accuracy: 1, "picture under \(primaries)")
+            XCTAssertEqual(picture.blue, 40, accuracy: 1, "picture under \(primaries)")
+        }
+    }
+
+    /// A 1080p frame shrinks 4x into the model, so a court line two source pixels wide is half a
+    /// model pixel wide. The shrink must average it in, as the training resize does, rather than
+    /// sample between it and lose it.
+    func testModelInputKeepsACourtLineThinnerThanAModelPixel() throws {
+        let frame = try Self.makeTaggedFrame(primaries: kCVImageBufferColorPrimaries_ITU_R_709_2) { x, _ in
+            (963...964).contains(x) ? (blue: 255, green: 255, red: 255) : (blue: 0, green: 0, red: 0)
+        }
+        let input = try XCTUnwrap(VisionCourtKeypointDetector().modelInput(for: frame))
+        let brightest = (236...244).map { Self.pixel(input.pixelBuffer, x: $0, y: 240).red }.max() ?? 0
+        XCTAssertGreaterThan(brightest, 40, "the line vanished from the model input")
+    }
+
     /// The bundled model must produce heatmaps in the runtime the tests run in. The simulator's
     /// Core ML GPU path returned all zeros for it, so automatic Court Lock never locked there.
     func testBundledModelProducesHeatmaps() throws {
@@ -291,6 +321,16 @@ final class CourtKeypointDetectorTests: XCTestCase {
         CVBufferSetAttachment(buffer, kCVImageBufferTransferFunctionKey, kCVImageBufferTransferFunction_ITU_R_709_2, .shouldPropagate)
         CVBufferSetAttachment(buffer, kCVImageBufferYCbCrMatrixKey, kCVImageBufferYCbCrMatrix_ITU_R_709_2, .shouldPropagate)
         return CameraFrame(pixelBuffer: buffer, time: 0, orientation: .up)
+    }
+
+    /// One BGRA pixel of a buffer, as integers.
+    private static func pixel(_ buffer: CVPixelBuffer, x: Int, y: Int) -> (red: Double, green: Double, blue: Double) {
+        CVPixelBufferLockBaseAddress(buffer, .readOnly)
+        defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
+        let row = CVPixelBufferGetBaseAddress(buffer)!
+            .advanced(by: y * CVPixelBufferGetBytesPerRow(buffer))
+            .assumingMemoryBound(to: UInt8.self)
+        return (Double(row[x * 4 + 2]), Double(row[x * 4 + 1]), Double(row[x * 4]))
     }
 
     private static func makeSolidPixelBuffer(width: Int, height: Int, gray: UInt8) throws -> CVPixelBuffer {
