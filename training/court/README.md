@@ -87,12 +87,13 @@ To check the app itself, replay fixed-camera clips (frames plus a `cal.json`, th
 ```sh
 TEST_RUNNER_RALLYIQ_COURT_CLIPS="$RALLYIQ_DATA"/court-clips TEST_RUNNER_RALLYIQ_COURT_REPLAY_OUT="$PWD"/replay \
   xcodebuild test -project RallyIQ.xcodeproj -scheme RallyIQ \
-  -destination "platform=iOS Simulator,name=iPhone 17 Pro" -only-testing:RallyIQTests/CourtLockReplayTests
+  -destination "platform=iOS Simulator,name=iPhone 17 Pro" -parallel-testing-enabled NO \
+  -only-testing:RallyIQTests/CourtLockReplayTests
 python training/court/compare_swift_parity.py --weights run/last.pt --clips "$RALLYIQ_DATA"/court-clips \
   --report replay/court-replay-court-clips.json
 ```
 
-The test prints, per clip, the frames and seconds to Court Lock, the fit, and the floor error in centimetres against the clip's `cal.json`.
+The test prints, per clip, the frames and seconds to Court Lock, the fit, and the floor error in centimetres against the clip's `cal.json`. After the first Court Lock it keeps feeding the clip through five re-checks and prints how many re-check frames paused tracking, how many times the fit was swapped, and the floor error of the final fit. A clip comes from one fixed camera, so a paused frame or a swap is a false alarm, and the test fails on a swap. With parallel testing on, the printed lines do not reach the xcodebuild log; the JSON report has the same numbers.
 
 ## Tests
 

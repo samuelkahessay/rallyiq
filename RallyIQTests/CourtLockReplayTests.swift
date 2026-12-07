@@ -7,7 +7,12 @@ import simd
 
 /// Replays recorded court frames through the app's own automatic Court Lock pipeline: the bundled
 /// model behind `VisionCourtKeypointDetector`, `CourtCalibrator` with its default configuration, and
-/// `CourtAutoCalibrationFeed` built and called the way `LiveVisionEngine` builds and calls it.
+/// `CourtAutoCalibrationFeed` called the way `LiveVisionEngine` calls it. The detector is wrapped
+/// only to count its calls.
+///
+/// After the first Court Lock the replay keeps feeding the clip until `recheckTarget` re-checks
+/// have finished. The camera never moves within a clip, so a re-check frame that pauses tracking
+/// or a swap to a new fit is a false alarm.
 ///
 /// Skipped unless `RALLYIQ_COURT_CLIPS` names a directory of clips. Each clip is a directory of
 /// time-ordered JPEG frames from one fixed camera plus a `cal.json` whose `landmarks_px` are
@@ -29,6 +34,11 @@ final class CourtLockReplayTests: XCTestCase {
     /// probe error of the Python reference on the held-out clips (24.7 cm). A Swift-side bug
     /// such as a flipped axis or a mis-scaled letterbox misplaces the court by metres, not by this.
     private let worstFloorErrorBoundM = 0.50
+    /// Re-checks to run after the first Court Lock.
+    private let recheckTarget = 5
+    /// Frames fed after the first Court Lock before the re-check phase gives up. A re-check comes
+    /// every `recheckInterval` (5 s, about 28 frames) and lasts about 10 frames.
+    private let recheckFrameBudget = 600
     /// Frames per clip whose raw keypoints are written out for the Swift/Python parity check.
     private let parityFrameIndices = [0, 10, 20]
 
@@ -70,6 +80,10 @@ final class CourtLockReplayTests: XCTestCase {
             if let worst = report.floorErrorWorstM {
                 XCTAssertLessThan(worst, worstFloorErrorBoundM, "\(report.clip) locked the wrong court")
             }
+            guard let recheck = report.recheck else { continue }
+            XCTAssertGreaterThanOrEqual(recheck.finished, recheckTarget, "\(report.clip) finished too few re-checks")
+            XCTAssertEqual(recheck.swaps, 0, "\(report.clip) swapped fits on a still camera")
+            XCTAssertFalse(recheck.fellBack, "\(report.clip) dropped its Court Lock on a still camera")
         }
     }
 
@@ -79,25 +93,66 @@ final class CourtLockReplayTests: XCTestCase {
         let buffers = try clip.frames.map { try Self.cameraPixelBuffer(contentsOf: $0, colour: colour) }
         let truth = try XCTUnwrap(CourtHomographySolver.fit(landmarksPx: clip.truthLandmarksPx), "\(clip.name) truth")
 
-        // Built and fed exactly as `LiveVisionEngine.startCourtAnalyzers` does.
-        let feed = CourtAutoCalibrationFeed()
-        var lockedFit: CourtCalibrationFit?
-        var framesFed = 0
-        var lastDebugLine = ""
-        var inferenceSeconds = 0.0
-        while lockedFit == nil, framesFed < frameBudget {
+        // Fed exactly as `LiveVisionEngine.startCourtAnalyzers` does.
+        let detector = CountingCourtKeypointDetector(VisionCourtKeypointDetector())
+        let feed = CourtAutoCalibrationFeed(detector: detector, modelAvailable: true)
+        func feedNext() async -> CourtAutoCalibrationFeedOutput {
             let pixelBuffer = buffers[framesFed % buffers.count]
             let frame = CameraFrame(pixelBuffer: pixelBuffer, time: Double(framesFed) * interval, orientation: .up)
             let sourceSize = CGSize(
                 width: CVPixelBufferGetWidth(frame.pixelBuffer),
                 height: CVPixelBufferGetHeight(frame.pixelBuffer)
             )
-            let start = Date()
-            let output = await feed.process(frame, sourceSize: sourceSize)
-            inferenceSeconds += Date().timeIntervalSince(start)
             framesFed += 1
+            return await feed.process(frame, sourceSize: sourceSize)
+        }
+        var lockedFit: CourtCalibrationFit?
+        var framesFed = 0
+        var lastDebugLine = ""
+        var inferenceSeconds = 0.0
+        while lockedFit == nil, framesFed < frameBudget {
+            let start = Date()
+            let output = await feedNext()
+            inferenceSeconds += Date().timeIntervalSince(start)
             lastDebugLine = output.debugLine
             if let fit = output.fit, !output.isRecheckingHeldFit { lockedFit = fit }
+        }
+        let framesToLock = framesFed
+
+        // Re-check phase. Once locked, the calibrator calls the detector only during a re-check,
+        // so a frame that calls it after a frame that did not starts a new re-check.
+        var recheck: RecheckReport?
+        if var drawn = lockedFit {
+            var tally = RecheckReport()
+            var callsSoFar = await detector.calls
+            var detectedLastFrame = false
+            while framesFed < framesToLock + recheckFrameBudget {
+                let output = await feedNext()
+                let calls = await detector.calls
+                let detected = calls > callsSoFar
+                callsSoFar = calls
+                if detected, !detectedLastFrame { tally.rechecks += 1 }
+                if !detected, detectedLastFrame { tally.finished += 1 }
+                detectedLastFrame = detected
+                if output.isRecheckingHeldFit {
+                    tally.pausedFrames += 1
+                    if tally.pausedDebugLines.count < 5 { tally.pausedDebugLines.append(output.debugLine) }
+                }
+                guard let fit = output.fit else {
+                    tally.fellBack = true
+                    tally.pausedDebugLines.append(output.debugLine)
+                    break
+                }
+                if fit != drawn {
+                    tally.swaps += 1
+                    drawn = fit
+                }
+                if tally.finished >= recheckTarget { break }
+            }
+            let finalError = Self.floorErrorM(locked: drawn.homography, truth: truth.homography)
+            tally.finalFloorErrorMeanM = finalError.mean
+            tally.finalFloorErrorWorstM = finalError.worst
+            recheck = tally
         }
 
         let parityDetector = VisionCourtKeypointDetector(minimumKeypointConfidence: 0)
@@ -118,15 +173,16 @@ final class CourtLockReplayTests: XCTestCase {
         return ClipReport(
             clip: clip.name,
             isPortrait: CVPixelBufferGetHeight(buffers[0]) > CVPixelBufferGetWidth(buffers[0]),
-            framesToLock: lockedFit == nil ? nil : framesFed,
-            secondsToLock: lockedFit == nil ? nil : Double(framesFed - 1) * interval,
+            framesToLock: lockedFit == nil ? nil : framesToLock,
+            secondsToLock: lockedFit == nil ? nil : Double(framesToLock - 1) * interval,
             quality: lockedFit?.quality.rawValue,
             inliers: lockedFit?.inliers.count,
             reprojectionErrorPx: lockedFit?.reprojectionErrorPx,
             floorErrorMeanM: floorError?.mean,
             floorErrorWorstM: floorError?.worst,
-            meanFrameSeconds: inferenceSeconds / Double(max(framesFed, 1)),
+            meanFrameSeconds: inferenceSeconds / Double(max(framesToLock, 1)),
             lastDebugLine: lastDebugLine,
+            recheck: recheck,
             parityKeypoints: parity
         )
     }
@@ -267,6 +323,7 @@ private struct ClipReport: Encodable {
     var floorErrorWorstM: Double?
     var meanFrameSeconds: Double
     var lastDebugLine: String
+    var recheck: RecheckReport?
     /// Frame file name → landmark → `[x, y, confidence]` in source pixels.
     var parityKeypoints: [String: [String: [Double]]]
 
@@ -279,7 +336,44 @@ private struct ClipReport: Encodable {
             format: "%@ lock frames=%d seconds=%.2f quality=%@ inliers=%d reproj=%.2fpx floor mean=%.1fcm worst=%.1fcm frame=%.0fms",
             clip, framesToLock, secondsToLock, quality, inliers ?? 0, reprojectionErrorPx,
             floorErrorMeanM * 100, floorErrorWorstM * 100, meanFrameSeconds * 1000
+        ) + (recheck.map { " | " + $0.line } ?? "")
+    }
+}
+
+/// What the re-checks after the first Court Lock did on a clip from a still camera.
+private struct RecheckReport: Encodable {
+    var rechecks = 0
+    var finished = 0
+    /// Re-check frames that drew the held fit but paused tracking (`.rechecking`).
+    var pausedFrames = 0
+    var swaps = 0
+    var fellBack = false
+    var finalFloorErrorMeanM = 0.0
+    var finalFloorErrorWorstM = 0.0
+    var pausedDebugLines: [String] = []
+
+    var line: String {
+        String(
+            format: "rechecks=%d paused=%d swaps=%d%@ final floor mean=%.1fcm worst=%.1fcm",
+            rechecks, pausedFrames, swaps, fellBack ? " FELL BACK" : "",
+            finalFloorErrorMeanM * 100, finalFloorErrorWorstM * 100
         )
+    }
+}
+
+/// The real detector, counting its calls. Once locked, the calibrator calls the detector only
+/// while it re-checks, so the count shows when each re-check starts and ends.
+private actor CountingCourtKeypointDetector: CourtKeypointDetecting {
+    private let inner: VisionCourtKeypointDetector
+    private(set) var calls = 0
+
+    init(_ inner: VisionCourtKeypointDetector) {
+        self.inner = inner
+    }
+
+    func detect(in frame: CameraFrame) async throws -> CourtKeypointObservation? {
+        calls += 1
+        return try await inner.detect(in: frame)
     }
 }
 
