@@ -315,7 +315,7 @@ actor CourtCalibrator {
 
     /// Floor points where two fits are compared: a 5 x 9 grid over the whole court, in metres.
     /// `DIVERGENCE_GRID_M` in `training/court/eval_court.py` holds the same grid.
-    static let divergenceGridM: [SIMD2<Double>] = (0..<5).flatMap { i in
+    private static let divergenceGridM: [SIMD2<Double>] = (0..<5).flatMap { i in
         (0..<9).map { j in
             SIMD2(Double(SquashCourtGeometry.courtWidthM) * Double(i) / 4,
                   Double(SquashCourtGeometry.courtLengthM) * Double(j) / 8)
