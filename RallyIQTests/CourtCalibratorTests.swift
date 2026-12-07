@@ -378,6 +378,14 @@ final class CourtCalibratorTests: XCTestCase {
         XCTAssertEqual(moved.y, expected.y, accuracy: 1)
     }
 
+    func testDivergenceIsInfiniteWhenTheHeldCourtIsOutOfView() {
+        // No floor point of the held fit lands in the frame, so agreement cannot be shown.
+        let offFrame = CourtHomography(courtToPixel: simd_double3x3(columns: (
+            SIMD3(175, 10, 0), SIMD3(5, 80, 0.012), SIMD3(5000, 200, 1)
+        )))
+        XCTAssertEqual(CourtCalibrator.inViewDivergencePx(offFrame, from: offFrame, sourceSize: sourceSize), .infinity)
+    }
+
     func testOcclusionKeepsHeldLockThenFallsBackAfterSustainedLoss() async {
         // Foreground occlusion during a rest (detector finds nothing) is NOT a geometry shift.
         // The held lock must be kept and drawn while paused (.rechecking), burning only the occlusion

@@ -61,9 +61,10 @@ actor CourtCalibrator {
         /// (staying `.warmingUp`) before giving up to manual — mirrors the re-check budget so one
         /// bad frame no longer flips straight to `.fallbackRequired` and oscillates.
         var initialFailureFramesBeforeFallback: Int
-        /// Max per-corner reprojection distance (px) between a re-checked fit and the held lock
-        /// for the two to be considered the *same* court. Within tolerance the re-check is a
-        /// verification pass (keep the held lock, no tracking pause); beyond it, a genuine shift.
+        /// Max gap (px) between a re-checked fit and the held lock, over the floor points in view
+        /// (`inViewDivergencePx`), for the two to be considered the *same* court. Within tolerance
+        /// the re-check is a verification pass (keep the held lock, no tracking pause); beyond it,
+        /// a genuine shift.
         var recheckAgreementTolerancePx: Double
         /// Consecutive plausible fits that diverge from the held lock required before swapping to
         /// the new geometry — sustained divergence, so a single noisy frame can't replace a good lock.
@@ -248,7 +249,7 @@ actor CourtCalibrator {
             return handleRecheckOcclusion(held: held)
         }
 
-        let divergence = Self.maxCornerDivergencePx(candidate.homography, held.homography)
+        let divergence = Self.inViewDivergencePx(candidate.homography, from: held.homography, sourceSize: sourceSize)
         lastReprojErrorPx = candidate.reprojectionErrorPx
         consecutiveOcclusionFrames = 0
 
@@ -312,23 +313,38 @@ actor CourtCalibrator {
         return fit
     }
 
-    /// The largest per-corner reprojection gap (px) between two homographies over the court
-    /// rectangle and T — how far apart the two fits actually place the court on screen.
-    static func maxCornerDivergencePx(_ a: CourtHomography, _ b: CourtHomography) -> Double {
-        let w = Double(SquashCourtGeometry.courtWidthM)
-        let l = Double(SquashCourtGeometry.courtLengthM)
-        let t = SquashCourtGeometry.tPointM
-        let probes: [SIMD2<Double>] = [
-            SIMD2(0, 0), SIMD2(w, 0), SIMD2(w, l), SIMD2(0, l), SIMD2(Double(t.x), Double(t.y))
-        ]
-        var maxDistance = 0.0
-        for p in probes {
-            let pa = a.pixel(forCourtMeters: p)
-            let pb = b.pixel(forCourtMeters: p)
-            let dx = pa.x - pb.x, dy = pa.y - pb.y
-            maxDistance = max(maxDistance, (dx * dx + dy * dy).squareRoot())
+    /// Floor points where two fits are compared: a 5 x 9 grid over the whole court, in metres.
+    /// `DIVERGENCE_GRID_M` in `training/court/eval_court.py` holds the same grid.
+    static let divergenceGridM: [SIMD2<Double>] = (0..<5).flatMap { i in
+        (0..<9).map { j in
+            SIMD2(Double(SquashCourtGeometry.courtWidthM) * Double(i) / 4,
+                  Double(SquashCourtGeometry.courtLengthM) * Double(j) / 8)
         }
-        return maxDistance
+    }
+
+    /// The largest gap (px) between two fits over the floor points `held` puts inside the
+    /// `sourceSize` frame: how far apart the two fits place the court the camera can see.
+    ///
+    /// Points outside the frame are left out. When the camera sits close behind the back wall,
+    /// the back corners project far outside the image, where 2 px of landmark jitter moves them
+    /// by hundreds of pixels on a still camera. Returns infinity when no grid point is in view:
+    /// the held fit then places no floor where the detector looks, so agreement cannot be shown
+    /// and the re-check counts it as divergence.
+    static func inViewDivergencePx(
+        _ candidate: CourtHomography,
+        from held: CourtHomography,
+        sourceSize: CGSize
+    ) -> Double {
+        let width = Double(sourceSize.width), height = Double(sourceSize.height)
+        var largest: Double?
+        for point in divergenceGridM {
+            let ph = held.pixel(forCourtMeters: point)
+            guard (0...width).contains(ph.x), (0...height).contains(ph.y) else { continue }
+            let pc = candidate.pixel(forCourtMeters: point)
+            let dx = pc.x - ph.x, dy = pc.y - ph.y
+            largest = max(largest ?? 0, (dx * dx + dy * dy).squareRoot())
+        }
+        return largest ?? .infinity
     }
 
     // MARK: - Accumulation
