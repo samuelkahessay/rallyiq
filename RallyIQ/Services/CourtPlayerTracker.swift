@@ -64,6 +64,9 @@ struct CourtPlayerTracker: Sendable {
     /// What each slot's Player is wearing, learned from clean ticks and kept across a Player
     /// leaving the frame so a returning Player can be put back in the right slot.
     private var appearanceMemory: PlayerAppearanceMemory
+    /// Where each slot's Player was last measured before the slot was lost. Like the appearance
+    /// memory, it lets a Player who comes back where they disappeared return to their own slot.
+    private var lastSeenWhenLostM: [CourtPlayerSlot: SIMD2<Double>] = [:]
     private var tracks: [CourtPlayerSlot: TrackState] = [:]
     private var consecutiveTwoDetectionTicks = 0
     private var swapRiskCount = 0
@@ -87,6 +90,7 @@ struct CourtPlayerTracker: Sendable {
 
     mutating func reset() {
         appearanceMemory.reset()
+        lastSeenWhenLostM.removeAll()
         tracks.removeAll()
         consecutiveTwoDetectionTicks = 0
         swapRiskCount = 0
@@ -118,10 +122,16 @@ struct CourtPlayerTracker: Sendable {
         }
 
         let predictions = predictedTracks(at: time)
-        // With one slot already lost, a detection that looks like the lost Player and not like the
-        // survivor is that Player returning: it must not drag the survivor's track onto it.
-        let assignable = tracks.count == 1 ? candidates.filter { !looksLikeAbsentSlot($0) } : candidates
+        // With one slot already lost, a detection that is the lost Player returning must not drag the
+        // survivor's track onto it.
+        let assignable = tracks.count == 1
+            ? candidates.filter { !isAbsentPlayerReturning($0, predictions: predictions) }
+            : candidates
         let assignments = assign(candidates: assignable, to: predictions, time: time, diagnostics: &diagnostics)
+        if survivorTookDetectionTheLostPlayerCouldOwn(assignments, predictions: predictions) {
+            diagnostics.identityUncertain = true
+            swapRiskCount += 1
+        }
         var updated: [CourtPlayerSlot: TrackState] = [:]
 
         for slot in CourtPlayerSlot.allCases {
@@ -130,6 +140,8 @@ struct CourtPlayerTracker: Sendable {
                 updated[slot] = update(track, with: candidate, time: time)
             } else if time - track.lastSeenTime <= configuration.lostAfterSeconds {
                 updated[slot] = coast(track, time: time)
+            } else {
+                lastSeenWhenLostM[slot] = track.lastMeasuredPositionM
             }
         }
 
@@ -253,13 +265,44 @@ struct CourtPlayerTracker: Sendable {
             || pixelRect.intersects(candidate.detection.pixelRect)
     }
 
-    /// True when `candidate` looks like the Player whose track is lost, clearly more than like the
-    /// one still tracked. Only meaningful while exactly one slot is tracked.
-    private func looksLikeAbsentSlot(_ candidate: Candidate) -> Bool {
+    /// True when `candidate` is the Player whose track is lost coming back rather than the survivor
+    /// moving: it looks like the lost Player clearly more than like the survivor, or it stands nearer
+    /// to where the lost Player was last seen than to the survivor's predicted position by more than
+    /// `ambiguityMarginM`. Only meaningful while exactly one slot is tracked.
+    private func isAbsentPlayerReturning(_ candidate: Candidate, predictions: [CourtPlayerSlot: TrackState]) -> Bool {
+        guard let (survivor, absent) = survivorAndAbsentSlot() else { return false }
+        if appearancePrefers(candidate, slot: absent, over: survivor) { return true }
+        return lostPlayerLead(of: candidate, predictions: predictions).map { $0 > configuration.ambiguityMarginM } ?? false
+    }
+
+    /// True when the survivor kept a detection that position alone cannot tell from the lost Player
+    /// returning, and clothing does not settle it: the same doubt the two-slot assignment flags.
+    private func survivorTookDetectionTheLostPlayerCouldOwn(
+        _ assignments: [CourtPlayerSlot: Candidate],
+        predictions: [CourtPlayerSlot: TrackState]
+    ) -> Bool {
+        guard let (survivor, absent) = survivorAndAbsentSlot(),
+              let candidate = assignments[survivor],
+              let lead = lostPlayerLead(of: candidate, predictions: predictions) else { return false }
+        return lead >= -configuration.ambiguityMarginM
+            && !appearancePrefers(candidate, slot: survivor, over: absent)
+    }
+
+    /// How much nearer `candidate` stands to where the lost Player was last seen than to the
+    /// survivor's predicted position, in metres. Nil unless exactly one slot is tracked and the other
+    /// was seen before it was lost.
+    private func lostPlayerLead(of candidate: Candidate, predictions: [CourtPlayerSlot: TrackState]) -> Double? {
+        guard let (survivor, absent) = survivorAndAbsentSlot(),
+              let lastSeen = lastSeenWhenLostM[absent],
+              let predicted = predictions[survivor] else { return nil }
+        return distance(predicted, candidate) - simd_distance(candidate.courtPositionM, lastSeen)
+    }
+
+    private func survivorAndAbsentSlot() -> (survivor: CourtPlayerSlot, absent: CourtPlayerSlot)? {
         guard tracks.count == 1,
               let survivor = tracks.keys.first,
-              let absent = CourtPlayerSlot.allCases.first(where: { $0 != survivor }) else { return false }
-        return appearancePrefers(candidate, slot: absent, over: survivor)
+              let absent = CourtPlayerSlot.allCases.first(where: { $0 != survivor }) else { return nil }
+        return (survivor, absent)
     }
 
     private func appearancePrefers(_ candidate: Candidate, slot: CourtPlayerSlot, over other: CourtPlayerSlot) -> Bool {

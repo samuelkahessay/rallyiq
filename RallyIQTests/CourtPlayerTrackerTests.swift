@@ -311,6 +311,48 @@ final class CourtPlayerTrackerTests: XCTestCase {
         XCTAssertTrue(secondNearTick.diagnostics.identityUncertain)
     }
 
+    // Seen on a recorded match: two Players stand a metre apart, the detector loses one long enough
+    // for its slot to expire, then loses the other and finds the first again. The survivor's Player
+    // stood still, so the detection a metre away is the lost Player back where they were last seen,
+    // not the survivor moving onto them.
+    func testLostPlayerReappearingWhereLastSeenIsNotTakenByTheSurvivor() {
+        var tracker = CourtPlayerTracker()
+        _ = tracker.update(detections: [detection(at: SIMD2(1.5, 6.0)), detection(at: SIMD2(2.5, 6.0))], time: 0, homography: homography)
+        _ = tracker.update(detections: [detection(at: SIMD2(1.5, 6.0)), detection(at: SIMD2(2.5, 6.0))], time: 0.2, homography: homography)
+        for time in stride(from: 0.4, through: 1.6, by: 0.2) {
+            _ = tracker.update(detections: [detection(at: SIMD2(2.5, 6.0))], time: time, homography: homography)
+        }
+
+        let returning = tracker.update(detections: [detection(at: SIMD2(1.55, 6.0))], time: 1.8, homography: homography)
+        let readopted = tracker.update(detections: [detection(at: SIMD2(1.55, 6.0))], time: 2.0, homography: homography)
+
+        let survivor = tryUnwrap(returning.players.first { $0.slot == .player2 })
+        XCTAssertEqual(survivor.courtPositionM.x, 2.5, accuracy: 0.05)
+        XCTAssertTrue(survivor.isCoasting)
+        let player1 = tryUnwrap(readopted.players.first { $0.slot == .player1 })
+        XCTAssertEqual(player1.courtPositionM.x, 1.55, accuracy: 0.001)
+        XCTAssertTrue(readopted.diagnostics.identityUncertain)
+        XCTAssertEqual(tryUnwrap(readopted.players.first { $0.slot == .player2 }).courtPositionM.x, 2.5, accuracy: 0.05)
+    }
+
+    // The same scene, but the detection lands halfway between the survivor and where the lost Player
+    // was last seen. Either Player could have made it, so the survivor keeps it as before, flagged.
+    func testDetectionAsNearTheLostPlayerAsTheSurvivorIsAnIdentityGuess() {
+        var tracker = CourtPlayerTracker()
+        _ = tracker.update(detections: [detection(at: SIMD2(1.5, 6.0)), detection(at: SIMD2(2.5, 6.0))], time: 0, homography: homography)
+        _ = tracker.update(detections: [detection(at: SIMD2(1.5, 6.0)), detection(at: SIMD2(2.5, 6.0))], time: 0.2, homography: homography)
+        var beforeLoss = CourtTrackingSnapshot?.none
+        for time in stride(from: 0.4, through: 1.6, by: 0.2) {
+            beforeLoss = tracker.update(detections: [detection(at: SIMD2(2.5, 6.0))], time: time, homography: homography)
+        }
+
+        let halfway = tracker.update(detections: [detection(at: SIMD2(2.0, 6.0))], time: 1.8, homography: homography)
+
+        XCTAssertFalse(tryUnwrap(beforeLoss).diagnostics.identityUncertain)
+        XCTAssertEqual(tryUnwrap(halfway.players.first { $0.slot == .player2 }).courtPositionM.x, 2.0, accuracy: 0.001)
+        XCTAssertTrue(halfway.diagnostics.identityUncertain)
+    }
+
     private func seededTracker() -> CourtPlayerTracker {
         var tracker = CourtPlayerTracker()
         _ = tracker.update(
