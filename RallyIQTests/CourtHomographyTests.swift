@@ -79,6 +79,20 @@ final class CourtHomographyTests: XCTestCase {
         XCTAssertTrue(CourtHomography(courtToPixel: trueH).projectsPlausibleCourt())
     }
 
+    func testGeometrySanityAcceptsBackCornerBehindWideLensCamera() {
+        // A 95° phone lens 0.15 m behind the back wall, turned toward a side wall: every landmark
+        // is in view, but the back corner (0, 9.75) is behind the camera (negative w). The court is
+        // real, so the check must judge only the part in front of the camera.
+        let wideLens = simd_double3x3(columns: (
+            SIMD3<Double>(103.664317, 15.791521, 0.018690965),
+            SIMD3<Double>(-40.371803, -89.109298, -0.105470445),
+            SIMD3<Double>(38.979546, 1003.009756, 1.0)
+        ))
+        let backCornerW = (wideLens * SIMD3<Double>(0, Double(SquashCourtGeometry.courtLengthM), 1)).z
+        XCTAssertLessThan(backCornerW, 0)
+        XCTAssertTrue(CourtHomography(courtToPixel: wideLens).projectsPlausibleCourt())
+    }
+
     func testGeometrySanityRejectsHorizonCrossingFit() {
         // Same in-plane transform as trueH but with a strong negative perspective term: the far
         // court edge crosses the horizon (homogeneous w flips sign), i.e. the fit "swims up the
