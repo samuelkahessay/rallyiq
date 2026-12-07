@@ -163,8 +163,9 @@ def main():
     for tag, metrics in result["by_phase"].items():
         print(f"  {tag:11s} {json.dumps(metrics)}")
     if args.sweep:
-        for threshold in (0.1, 0.2, 0.3, 0.5, 0.7):
+        for threshold in (0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7):
             print(f"threshold {threshold}: heldout {json.dumps(score([r for r in rows if r[0]['role'] == 'heldout'], threshold))}")
+            print(f"threshold {threshold}: seen    {json.dumps(score([r for r in rows if r[0]['role'] != 'heldout'], threshold))}")
             print(f"threshold {threshold}: all     {json.dumps(score(rows, threshold))}")
     if args.failures:
         print(f"{failure_sheet(rows, args.threshold, args.failures)} failures drawn to {args.failures}")

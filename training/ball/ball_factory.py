@@ -43,18 +43,28 @@ BALL_RADIUS_M = 0.020
 GRAVITY = 9.81
 SIM_DT = 1 / 600
 SIM_STEPS = 1500          # 2.5 s of flight
+CONTACT_SHARE = 0.5       # share of balls placed at a Contact by a moving Player
+CONTACT_STEPS = 180       # 0.3 s on each side of a Contact
+CONTACT_FRAMES = 2        # frame t is up to this many frames before or after the Contact
+REACH_M = 1.3             # how far from a Player's feet the racquet meets the ball
+MOVING_LUM = 15.0         # luminance change that marks a moving Player or racquet
+MIN_COVERAGE = 0.3        # a ball with less visible ink is neither labeled nor taught as background
+MIN_CONTRAST = 12.0       # grey levels a labeled ball must change frame t by
 
 
 # --- Flight -----------------------------------------------------------------------------------
 
-def simulate(rng, n):
-    """`n` ball flights through the court, `[n, SIM_STEPS, 3]` positions in metres.
+def simulate(rng, n, start=None, launch_speed=None, steps=SIM_STEPS):
+    """`n` ball flights through the court, `[n, steps, 3]` positions in metres.
 
-    Each flight starts at racquet height somewhere on court and is aimed at the front wall
-    (sometimes a side wall first, sometimes high and slow), then bounces until it runs out of time.
+    Each flight starts at racquet height somewhere on court, or at `start` `[n, 3]`, and is aimed
+    at the front wall (sometimes a side wall first, sometimes high and slow), then bounces until
+    it runs out of time. `launch_speed` `[n]` in m/s replaces the drawn speeds.
     """
     W, L, r = court_camera.W_M, court_camera.L_M, BALL_RADIUS_M
     p = np.stack([rng.uniform(0.3, W - 0.3, n), rng.uniform(2.0, L - 0.3, n), rng.uniform(0.1, 2.2, n)], 1)
+    if start is not None:
+        p = np.asarray(start, np.float64).reshape(n, 3).copy()
     kind = rng.random(n)
     target = np.stack([rng.uniform(0.1, W - 0.1, n), np.zeros(n), rng.uniform(0.5, 4.4, n)], 1)
     boast = kind < 0.15
@@ -65,14 +75,16 @@ def simulate(rng, n):
     speed = np.where(rng.random(n) < 0.6, rng.uniform(15, 45, n), rng.uniform(5, 15, n))
     speed = np.where(rng.random(n) < 0.15, rng.uniform(40, 62, n), speed)
     speed[lob] = rng.uniform(6, 14, lob.sum())
+    if launch_speed is not None:
+        speed = np.asarray(launch_speed, np.float64)
     d = target - p
     dist = np.linalg.norm(d, axis=1, keepdims=True)
     v = d / dist * speed[:, None]
     v[:, 2] += GRAVITY * (dist[:, 0] / speed) / 2   # aim up by the drop over the flight
     drag = rng.uniform(0.011, 0.020, n)[:, None]      # 0.5 rho Cd A / m, per metre
     e_floor, e_wall = rng.uniform(0.35, 0.6, n), rng.uniform(0.3, 0.6, n)
-    out = np.empty((n, SIM_STEPS, 3), np.float32)
-    for step in range(SIM_STEPS):
+    out = np.empty((n, steps, 3), np.float32)
+    for step in range(steps):
         out[:, step] = p
         speed_now = np.linalg.norm(v, axis=1, keepdims=True)
         v = v - SIM_DT * drag * speed_now * v
@@ -90,11 +102,104 @@ def simulate(rng, n):
 
 
 def position_at(flight, t):
-    """Linearly interpolated position at time `t` seconds into a flight `[SIM_STEPS, 3]`."""
-    s = np.clip(np.asarray(t) / SIM_DT, 0, SIM_STEPS - 1.001)
+    """Linearly interpolated position at time `t` seconds into a flight `[steps, 3]`."""
+    s = np.clip(np.asarray(t) / SIM_DT, 0, len(flight) - 1.001)
     i = np.floor(s).astype(int)
     w = (s - i)[..., None]
     return flight[i] * (1 - w) + flight[i + 1] * w
+
+
+def contact_flight(rng, point):
+    """A Contact at `point`: the ball arrives, the racquet hits it, and it leaves.
+
+    Returns `(flight, t_contact)`, with the ball at `point` at time `t_contact`. The arriving leg
+    is a flight launched backwards from the Contact and played in reverse: gravity is the same
+    either way in time, and over a few frames the drag that breaks the symmetry is small. It
+    arrives slower than it leaves, as after the front wall.
+    """
+    start = np.repeat(np.asarray(point, np.float64)[None], 2, axis=0)
+    legs = simulate(rng, 2, start=start, launch_speed=[rng.uniform(4, 20), rng.uniform(10, 50)], steps=CONTACT_STEPS)
+    return np.concatenate([legs[0, ::-1], legs[1, 1:]]), (CONTACT_STEPS - 1) * SIM_DT
+
+
+# --- Players ----------------------------------------------------------------------------------
+
+def moving_masks(frames, threshold=MOVING_LUM):
+    """`[3, H, W]` bool for frames t-1, t, t+1: pixels unlike another of the frames.
+
+    These are the moving Players and racquets in that frame, the parts that can hide a ball. A
+    Player's trunk overlaps itself between frames, so a pixel unlike either other frame counts;
+    the mask then also holds the background a Player has just uncovered, a small excess.
+    """
+    lum = motion.luminance(np.stack(frames))
+    masks = []
+    for i in range(3):
+        j, k = [n for n in range(3) if n != i]
+        masks.append(np.maximum(np.abs(lum[i] - lum[j]), np.abs(lum[i] - lum[k])) > threshold)
+    return np.stack(masks)
+
+
+def floor_point(cam, uv):
+    """The court floor point `(x, y, 0)` seen at pixel `uv`, or None if that ray misses the floor."""
+    K, R, t = court_camera.as_arrays(cam)
+    ray = R.T @ np.linalg.solve(K, [uv[0], uv[1], 1.0])
+    eye = -R.T @ t
+    if ray[2] > -1e-6:
+        return None
+    return eye - eye[2] / ray[2] * ray
+
+
+def contact_point(moving, cam, rng, mode=None, cell=4, min_density=0.25):
+    """A Contact by a moving Player, `(x, y, z)` metres, or None.
+
+    `moving` is frame t's moving mask. A Player is a dense patch of moving pixels; a cell of it is
+    drawn at random, and the lowest moving pixel below it is taken as the Player's feet. In
+    `"reach"` mode the Contact lands within `REACH_M` of the feet, between ankle and overhead
+    height. In `"racquet"` mode it lands on a moving pixel at the Player's far side, where a swung
+    racquet's head is, at the feet's distance from the camera. `None` picks either mode.
+    """
+    h, w = moving.shape
+    small = moving[:h // cell * cell, :w // cell * cell].reshape(h // cell, cell, w // cell, cell).mean((1, 3))
+    padded = np.pad(small, 2)
+    density = np.lib.stride_tricks.sliding_window_view(padded, (5, 5)).mean((2, 3))
+    rows, cols = np.nonzero((small > 0) & (density >= min_density))
+    if len(rows) == 0:
+        return None
+    pick = int(rng.integers(len(rows)))
+    band = (np.abs(cols - cols[pick]) <= 2)
+    feet = floor_point(cam, ((cols[pick] + 0.5) * cell, (rows[band].max() + 1) * cell))
+    W, L = court_camera.W_M, court_camera.L_M
+    if feet is None or not (-0.5 < feet[0] < W + 0.5 and -0.5 < feet[1] < L + 0.5):
+        return None
+    if (mode or ("racquet" if rng.random() < 0.5 else "reach")) == "reach":
+        angle, reach = rng.uniform(0, 2 * np.pi), REACH_M * np.sqrt(rng.random())
+        x = np.clip(feet[0] + reach * np.cos(angle), 0.1, W - 0.1)
+        y = np.clip(feet[1] + reach * np.sin(angle), 0.3, L - 0.1)
+        return np.array([x, y, rng.uniform(0.15, 2.0)])
+    # Moving cells within racquet reach of the Player and below head height; the far ones are the
+    # racquet's head.
+    (fu, fv), (_, top), (ru, _) = court_camera.project(cam, [feet, feet + [0, 0, 2.2], feet + [REACH_M + 0.7, 0, 0]])[0]
+    all_rows, all_cols = np.nonzero(small > 0)
+    span = abs(ru - fu) / cell
+    centre = cols[np.abs(cols - cols[pick]) <= span].mean()   # the Player's body
+    near = (np.abs(all_cols - centre) <= span) & (all_rows >= top / cell) & (all_rows <= fv / cell)
+    if not near.any():
+        return None
+    far = np.abs(all_cols[near] - centre)
+    tips = np.nonzero(far >= far.max() - 2)[0]     # the extremity, not the body's own edges
+    tip = tips[int(rng.integers(len(tips)))]
+    uv = ((all_cols[near][tip] + 0.5) * cell, (all_rows[near][tip] + 0.5) * cell)
+    point = point_at_depth(cam, uv, feet)
+    if not (0.1 < point[2] < 2.6 and -0.2 < point[0] < W + 0.2 and 0.0 < point[1] < L + 0.2):
+        return None
+    return np.array([np.clip(point[0], 0.1, W - 0.1), np.clip(point[1], 0.3, L - 0.1), point[2]])
+
+
+def point_at_depth(cam, uv, reference):
+    """The court point seen at pixel `uv` as far from the camera as `reference` (metres)."""
+    K, R, t = court_camera.as_arrays(cam)
+    depth = (R @ np.asarray(reference, float) + t)[2]
+    return R.T @ (np.linalg.solve(K, [uv[0], uv[1], 1.0]) * depth - t)
 
 
 # --- Rendering --------------------------------------------------------------------------------
@@ -148,11 +253,12 @@ class Look:
         self.size = rng.uniform(0.9, 1.1)   # error in the camera's scale
 
 
-def render(frame, cam, flight, t, look, crop_box=None):
+def render(frame, cam, flight, t, look, occluder=None):
     """Composite the ball at time `t` of `flight` into `frame`. Returns (frame, centre, coverage).
 
     `centre` is the ball's pixel position at `t` (the label), or None when it is behind the
-    camera. `coverage` is the share of the ball's ink inside the frame.
+    camera. `occluder` `[H, W]` bool marks pixels in front of the ball, which hide it.
+    `coverage` is the share of the ball's ink that is inside the frame and not hidden.
     """
     times = t + np.linspace(-look.exposure / 2, look.exposure / 2, 7)
     pts = position_at(flight, times)
@@ -165,6 +271,8 @@ def render(frame, cam, flight, t, look, crop_box=None):
     keep = max(1, min(len(times), int(np.ceil(span / max(0.5, radii.min()))) + 1))
     idx = np.linspace(0, len(times) - 1, keep).round().astype(int)
     alpha = ball_alpha(uv[idx], radii[idx], frame.shape[:2], look.psf)
+    if occluder is not None:
+        alpha = alpha * ~occluder
     centre = court_camera.project(cam, position_at(flight, t)[None])[0][0]
     ink = float(np.pi * radii.mean() ** 2)
     return composite(frame, alpha, look.colour, look.opacity), centre, float(alpha.sum()) / max(ink, 1e-6)
@@ -276,9 +384,10 @@ class SampleMaker:
 
     BANK = 192
 
-    def __init__(self, seed, chunks, registry=None):
+    def __init__(self, seed, chunks, registry=None, contact_share=CONTACT_SHARE):
         self.rng = np.random.default_rng(seed)
         self.chunks = chunks
+        self.contact_share = contact_share
         registry = registry or footage.load_registry()
         self.cams = {r.name: canvas_camera(r) for r in registry if any(i["session"] == r.name for _, i in chunks)}
         self.bank, self.used = None, 0
@@ -344,24 +453,21 @@ class SampleMaker:
         stack = frames
         if rng.random() < p_ball:
             look = Look(rng, fps)
-            flight = self.flight()
-            t = self.pick_time(flight, cam, rng)
+            flight, t, occluders = self.place(frames, cam, rng, fps)
             if t is not None:
                 rendered, centre, coverage = [], None, 0.0
-                for d, frame in zip((-1, 0, 1), stack):
-                    out, c, cov = render(frame, cam, flight, t + d / fps, look)
+                for d, frame, occluder in zip((-1, 0, 1), stack, occluders):
+                    out, c, cov = render(frame, cam, flight, t + d / fps, look, occluder)
                     rendered.append(out)
                     if d == 0:
                         centre, coverage = c, cov
+                kind = label_kind(centre, coverage, stack[1], rendered[1])
                 stack = rendered
-                if centre is not None and 0 <= centre[0] < CROP_W and 0 <= centre[1] < CROP_H and coverage > 0.3:
+                if kind == "label":
                     target = np.array([centre[0], centre[1], 1.0], np.float32)
-                elif centre is not None and coverage > 0.0:
-                    real = real + [(centre[0], centre[1], 0.0)]   # a ball cut by the crop edge: ignore
-        ignore = np.zeros((MAX_IGNORE, 3), np.float32)
-        rows = [(x, y) for x, y, _ in real if target[2] == 0 or np.hypot(x - target[0], y - target[1]) > 4]
-        for i, (x, y) in enumerate(rows[:MAX_IGNORE]):
-            ignore[i] = (x, y, 1.0)
+                elif kind == "ignore":
+                    real = real + [(centre[0], centre[1], 0.0)]
+        ignore = ignore_rows(real, target)
 
         if rng.random() < 0.5:   # mirror: a ball has no handedness
             stack = [f[:, ::-1] for f in stack]
@@ -374,6 +480,24 @@ class SampleMaker:
         pixels = np.concatenate([np.ascontiguousarray(f).transpose(2, 0, 1) for f in stack], 0)
         return pixels, target, ignore
 
+    def place(self, frames, cam, rng, fps):
+        """A flight and a time for frame t, and each frame's occluder: `(flight, t, occluders)`.
+
+        A `contact_share` of balls are at a Contact by a moving Player, up to `CONTACT_FRAMES`
+        frames from it. Half of those pass behind the Player, whose moving pixels then hide them.
+        The rest fly anywhere in view. `t` is None when no flight is in view.
+        """
+        if rng.random() < self.contact_share:
+            moving = moving_masks(frames)
+            point = contact_point(moving[1], cam, rng)
+            if point is not None:
+                flight, t_contact = contact_flight(rng, point)
+                t = t_contact + rng.uniform(-CONTACT_FRAMES, CONTACT_FRAMES) / fps
+                behind = rng.random() < 0.5
+                return flight, t, list(moving) if behind else [None] * 3
+        flight = self.flight()
+        return flight, self.pick_time(flight, cam, rng), [None] * 3
+
     @staticmethod
     def pick_time(flight, cam, rng, tries=12):
         """A time at which the flight is inside the crop, or None."""
@@ -383,6 +507,35 @@ class SampleMaker:
             if depth[0] > 0.2 and -10 <= uv[0, 0] <= CROP_W + 10 and -10 <= uv[0, 1] <= CROP_H + 10:
                 return t
         return None
+
+
+def label_kind(centre, coverage, before, after):
+    """How frame t's composited ball is taught: "label", "ignore", or None for background.
+
+    A ball is labeled when its centre is in the crop, at least `MIN_COVERAGE` of its ink shows,
+    and it changes frame t (`before` -> `after`) by `MIN_CONTRAST` grey levels somewhere: a ball
+    as dark as the shirt behind it cannot be seen. A ball that shows a little, cut by the crop
+    edge, mostly hidden or too faint, is ignored. A fully hidden ball is background.
+    """
+    if centre is None or coverage <= 0.0:
+        return None
+    inside = 0 <= centre[0] < before.shape[1] and 0 <= centre[1] < before.shape[0]
+    contrast = float(np.abs(motion.luminance(after) - motion.luminance(before)).max())
+    return "label" if inside and coverage > MIN_COVERAGE and contrast >= MIN_CONTRAST else "ignore"
+
+
+def ignore_rows(real, target):
+    """`[MAX_IGNORE, 3]` rows `(x, y, 1)` where the loss is ignored, from `real` `[(x, y, score)]`.
+
+    A real-ball candidate close enough to the label that its ignored disc would cover the label's
+    peak is dropped: the label wins.
+    """
+    ignore = np.zeros((MAX_IGNORE, 3), np.float32)
+    clear = IGNORE_RADIUS + ball_net.STRIDE
+    rows = [(x, y) for x, y, _ in real if target[2] == 0 or np.hypot(x - target[0], y - target[1]) > clear]
+    for i, (x, y) in enumerate(rows[:MAX_IGNORE]):
+        ignore[i] = (x, y, 1.0)
+    return ignore
 
 
 def jpeg(frame, quality):

@@ -242,3 +242,121 @@ def test_a_real_ball_next_to_a_moving_player_is_found_and_ignored():
         balls.append((bx, by))
     found = ball_factory.real_ball_candidates(frames[2], frames[:2] + frames[3:])
     assert min(np.hypot(x - balls[2][0], y - balls[2][1]) for x, y, _ in found) <= 3
+
+
+# --- Contacts ---------------------------------------------------------------------------------
+
+def player_frames(cam, feet_m, size=(512, 288), step_px=8):
+    """Frames t-1, t, t+1 of a dark Player standing at `feet_m` on the floor and moving right."""
+    (fx, fy), (_, head_y) = court_camera.project(cam, [(*feet_m, 0.0), (*feet_m, 1.8)])[0]
+    assert 0 <= head_y < fy < size[1]
+    frames = []
+    for t in (-1, 0, 1):
+        frame = np.full((size[1], size[0], 3), 210, np.uint8)
+        x = int(fx) + step_px * t
+        frame[int(head_y):int(fy), x - 20:x + 20] = 50
+        frames.append(frame)
+    return frames
+
+
+def test_a_contact_flight_meets_the_contact_point_and_stays_in_the_court():
+    rng = np.random.default_rng(5)
+    point = np.array([2.0, 7.0, 1.0])
+    flight, t_contact = ball_factory.contact_flight(rng, point)
+    assert ball_factory.position_at(flight, t_contact) == pytest.approx(point, abs=1e-4)
+    before = ball_factory.position_at(flight, t_contact - 0.05)
+    after = ball_factory.position_at(flight, t_contact + 0.05)
+    assert np.linalg.norm(before - point) > 0.1 and np.linalg.norm(after - point) > 0.1
+    r = ball_factory.BALL_RADIUS_M
+    assert flight[:, 0].min() >= r - 1e-3 and flight[:, 0].max() <= court_camera.W_M - r + 1e-3
+    assert flight[:, 1].min() >= r - 1e-3 and flight[:, 2].min() >= r - 1e-3
+
+
+def test_contacts_are_placed_within_racquet_reach_of_a_moving_player():
+    cam, _ = synthetic_camera(512, 288)
+    feet = (2.5, 4.0)
+    moving = ball_factory.moving_masks(player_frames(cam, feet))
+    rng = np.random.default_rng(6)
+    points = [ball_factory.contact_point(moving[1], cam, rng, mode="reach") for _ in range(50)]
+    assert all(p is not None for p in points)
+    for p in points:
+        assert np.hypot(p[0] - feet[0], p[1] - feet[1]) <= ball_factory.REACH_M + 0.4
+        assert 0.1 <= p[2] <= 2.0
+
+
+def test_no_contact_is_placed_without_a_moving_player():
+    cam, _ = synthetic_camera(512, 288)
+    still = [np.full((288, 512, 3), 210, np.uint8)] * 3
+    moving = ball_factory.moving_masks(still)
+    assert not moving.any()
+    assert ball_factory.contact_point(moving[1], cam, np.random.default_rng(7)) is None
+
+
+def test_a_ball_hidden_by_a_player_loses_its_visible_ink():
+    cam, _ = synthetic_camera(512, 288)
+    frame = np.full((288, 512, 3), 220, np.uint8)
+    flight = StillFlight.make((3.0, 10.0, 1.2))          # near the camera: about 16 pixels across
+    lk = look(np.random.default_rng(8), 1 / 1000)
+    _, centre, _ = ball_factory.render(frame, cam, flight, 0.5, lk)
+    occluder = np.zeros((288, 512), bool)
+    occluder[:, :round(centre[0])] = True                # the left half of the ball is behind a Player
+    out, _, half = ball_factory.render(frame, cam, flight, 0.5, lk, occluder)
+    assert half == pytest.approx(0.5, abs=0.1)
+    assert (out[occluder] == 220).all()
+    _, _, hidden = ball_factory.render(frame, cam, flight, 0.5, lk, np.ones((288, 512), bool))
+    assert hidden == 0.0 < ball_factory.MIN_COVERAGE
+
+
+def test_the_label_is_never_inside_an_ignored_disc():
+    """A real-ball candidate beside the synthetic ball must not mask the label's peak."""
+    torch = pytest.importorskip("torch")
+    import train_ball
+    target = np.array([100.0, 60.0, 1.0], np.float32)
+    for gap in (2.0, 5.0, 7.0, 9.0, 12.0):
+        ignore = ball_factory.ignore_rows([(100.0 + gap, 60.0, 5.0)], target)
+        _, weight = train_ball.targets_and_weights(torch.from_numpy(target)[None], torch.from_numpy(ignore)[None],
+                                                   288, 512)
+        stride = ball_net.STRIDE
+        assert weight[0, 0, 60 // stride, 100 // stride] == 1
+
+
+def test_a_ball_as_dark_as_what_is_behind_it_is_ignored_not_labeled():
+    cam, _ = synthetic_camera(512, 288)
+    flight = StillFlight.make((3.0, 6.0, 1.2))
+    lk = look(np.random.default_rng(9), 1 / 1000)
+    lk.colour = np.full(3, 40.0)
+    for background, expected in ((220, "label"), (45, "ignore")):
+        frame = np.full((288, 512, 3), background, np.uint8)
+        out, centre, coverage = ball_factory.render(frame, cam, flight, 0.5, lk)
+        assert ball_factory.label_kind(centre, coverage, frame, out) == expected
+    frame = np.full((288, 512, 3), 220, np.uint8)
+    out, centre, coverage = ball_factory.render(frame, cam, flight, 0.5, lk, np.ones((288, 512), bool))
+    assert ball_factory.label_kind(centre, coverage, frame, out) is None     # fully hidden: background
+
+
+def test_racquet_contacts_are_placed_at_the_tip_of_a_swung_racquet():
+    cam, _ = synthetic_camera(512, 288)
+    feet = (2.5, 4.0)
+    frames = player_frames(cam, feet)
+    (fx, fy), (_, hip_y) = court_camera.project(cam, [(*feet, 0.0), (*feet, 1.0)])[0]
+    tips = []
+    for frame, t in zip(frames, (-1, 0, 1)):
+        x, y = int(fx) + 8 * t + 20, int(hip_y) + 6 * t
+        frame[y:y + 3, x:x + 45] = 40              # arm and racquet, swinging out to the right
+        tips.append((x + 45, y + 1.5))
+    moving = ball_factory.moving_masks(frames)
+    rng = np.random.default_rng(10)
+    points = [ball_factory.contact_point(moving[1], cam, rng, mode="racquet") for _ in range(30)]
+    placed = [p for p in points if p is not None]   # None: no plausible Player there, a normal flight
+    assert len(placed) >= 20
+    uv, _ = court_camera.project(cam, placed)
+    assert np.hypot(uv[:, 0] - tips[1][0], uv[:, 1] - tips[1][1]).max() < 14
+
+
+def test_a_point_at_the_reference_depth_projects_back_to_its_pixel():
+    cam, _ = synthetic_camera(512, 288)
+    reference = np.array([2.5, 4.0, 0.0])
+    point = ball_factory.point_at_depth(cam, (300.0, 120.0), reference)
+    uv, depth = court_camera.project(cam, [point, reference])
+    assert uv[0] == pytest.approx((300.0, 120.0), abs=1e-6)
+    assert depth[0] == pytest.approx(depth[1], abs=1e-6)

@@ -50,6 +50,10 @@ Training reads only `train` Sessions, and never within 3 seconds of an evaluatio
 
 The real frames already contain a real ball that is not labeled. `ball_factory.py candidates` finds small dark moving objects in every stored frame once (`ball_factory.real_ball_candidates`). Training ignores the loss within 6 canvas pixels of each one. The network is then neither taught that a real ball is background, nor rewarded for finding it. The finder errs towards too many places: a real ball it misses is taught as background, and the misses cluster next to moving racquets and Players.
 
+Contacts: real balls are hardest to find right beside a moving racquet, so half of the synthetic balls are placed there (`--contact-share`, default 0.5). The factory marks the pixels that change between the three real frames, takes a dense patch of them as a Player, and projects the lowest moving pixel below it to the floor as the Player's feet. Half of the Contacts land within 1.3 m of the feet, between ankle and overhead height. The other half land on the moving pixel farthest out from the Player's body, where a swung racquet's head is, at the feet's distance from the camera. The ball arrives at it slowly and leaves fast (`contact_flight`), and frame t is up to 2 frames from the Contact. Half of these balls pass behind the Player, whose moving pixels then hide them.
+
+A ball is labeled only when its centre is in the crop, at least 30% of its ink shows, and it changes frame t by 12 grey levels somewhere. A dark ball over a dark shirt cannot be seen, so a ball that fails one of these tests is ignored, neither labeled nor taught as background (`label_kind`).
+
 Other augmentation: random crops at 0.8 to 1.3 times the app's scale, mirror, JPEG re-compression, relighting (`train_court.relight`) and sensor noise. 120 fps footage is stored at 60 fps, and 60 fps footage is also read at every second frame, to look like 30 fps.
 
 ## The evaluation set
@@ -90,14 +94,14 @@ The court model's training tools (`training/court/train_court.py`) are imported 
 
 ## A long run on an NVIDIA GPU
 
-Training is limited by the CPU that composites samples, about 5 samples a second per core, not by the GPU. Rent a machine with many cores, and set `--workers` to the core count minus two. Copy `training/` and these parts of the data folder, then train from scratch:
+One process composites about 74 samples a second on a cloud AMD EPYC core. An RTX PRO 6000 Blackwell trains at about 1,900 samples a second at batch 64, and the 27 cores its Runpod machine gets composite about 1,850, so that machine is balanced. A machine with fewer cores leaves its GPU waiting. Set `--workers` to the core count minus two. Copy `training/` and these parts of the data folder, then train from scratch:
 
 ```sh
 # On the GPU machine: RALLYIQ_DATA holds ball/frames, ball/cameras and ball/sessions.json.
 export RALLYIQ_DATA=/workspace/rallyiq-data
 cd training/ball
 python train_ball.py --out "$RALLYIQ_DATA"/ball/runs/long1 --steps 20000 --batch 64 --lr 4e-3 \
-    --workers 30 --val-every 2000
+    --workers 25 --val-every 2000
 ```
 
 Bring `runs/long1/last.pt` back and measure it with `eval_ball.py`. The evaluation set stays on the Mac.

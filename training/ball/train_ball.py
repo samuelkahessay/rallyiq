@@ -33,8 +33,9 @@ from train_court import relight  # noqa: E402
 class BallSamples(IterableDataset):
     """Endless stream of `(pixels, target, ignore)` from the stored chunks."""
 
-    def __init__(self, seed, frames_dir=ball_factory.FRAMES_DIR):
+    def __init__(self, seed, frames_dir=ball_factory.FRAMES_DIR, contact_share=ball_factory.CONTACT_SHARE):
         self.seed = seed
+        self.contact_share = contact_share
         self.chunks = ball_factory.list_chunks(frames_dir)
         if not self.chunks:
             raise SystemExit(f"no stored chunks in {frames_dir}; run ball_factory.py extract")
@@ -42,7 +43,8 @@ class BallSamples(IterableDataset):
     def __iter__(self):
         torch.set_num_threads(1)
         info = get_worker_info()
-        maker = ball_factory.SampleMaker([self.seed, info.id if info else 0], self.chunks)
+        maker = ball_factory.SampleMaker([self.seed, info.id if info else 0], self.chunks,
+                                         contact_share=self.contact_share)
         while True:
             pixels, target, ignore = maker.make()
             yield torch.from_numpy(pixels), torch.from_numpy(target), torch.from_numpy(ignore)
@@ -127,6 +129,8 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--width", type=float, default=1.0)
     ap.add_argument("--frames-dir", default=str(ball_factory.FRAMES_DIR))
+    ap.add_argument("--contact-share", type=float, default=ball_factory.CONTACT_SHARE,
+                    help="share of balls placed at a Contact by a moving Player (0 turns it off)")
     ap.add_argument("--resume")
     ap.add_argument("--val-every", type=int, default=1000)
     default_device = "cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu"
@@ -146,7 +150,7 @@ def main():
         model.load_state_dict(torch.load(args.resume, map_location="cpu")["model"])
     print(f"parameters: {sum(p.numel() for p in model.parameters()) / 1e6:.2f}M  device: {device}", flush=True)
 
-    loader = DataLoader(BallSamples(args.seed, Path(args.frames_dir)), batch_size=args.batch,
+    loader = DataLoader(BallSamples(args.seed, Path(args.frames_dir), args.contact_share), batch_size=args.batch,
                         num_workers=args.workers, persistent_workers=args.workers > 0, pin_memory=fast,
                         prefetch_factor=4 if args.workers else None)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=1e-4)
@@ -188,6 +192,7 @@ def main():
             log.flush()
             state = {"model": model.state_dict(), "step": step, "width": args.width, "contract": ball_net.CONTRACT}
             torch.save(state, out / "last.pt")
+            torch.save(state, out / f"step{step}.pt")
     print(f"done: {out / 'last.pt'}")
 
 
