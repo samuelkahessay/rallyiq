@@ -22,11 +22,13 @@ import simd
 ///       -only-testing:RallyIQTests/CourtLockReplayTests
 ///
 /// `RALLYIQ_COURT_COLOR` picks the colour tags put on each frame (`709`, the default, `srgb`,
-/// `p3`, or `none`) so colour handling can be compared. The test prints one report line per clip
-/// and writes the report, plus the detector's raw keypoints on a few frames per clip for
-/// `training/court/compare_swift_parity.py`, to a JSON file whose path it prints. The file goes in
-/// `RALLYIQ_COURT_REPLAY_OUT` when set, else the test's temporary directory, which the simulator
-/// clears on the next install.
+/// `p3`, or `none`) so colour handling can be compared. The test prints one report line per clip:
+/// the floor error of the network fit and of the locked fit, which is the line-refined fit when the
+/// refiner accepted it. It writes the report to a JSON file whose path it prints, with the
+/// detector's raw keypoints on a few frames per clip for `training/court/compare_swift_parity.py`.
+/// Beside it, it writes each clip's frame median as a PNG, the image the line refiner read, for
+/// `training/court/compare_refine_parity.py`. The files go in `RALLYIQ_COURT_REPLAY_OUT` when set,
+/// else the test's temporary directory, which the simulator clears on the next install.
 final class CourtLockReplayTests: XCTestCase {
     /// Frames fed before a clip counts as never locking: five passes over a 30-frame clip.
     private let frameBudget = 150
@@ -56,17 +58,18 @@ final class CourtLockReplayTests: XCTestCase {
         let clips = try ReplayClip.load(root: URL(fileURLWithPath: rootPath))
         XCTAssertFalse(clips.isEmpty, "No clips with a cal.json under \(rootPath)")
 
+        let outputDirectory = environment["RALLYIQ_COURT_REPLAY_OUT"].flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0) }
+            ?? FileManager.default.temporaryDirectory
+        let runName = "court-replay-\(URL(fileURLWithPath: rootPath).lastPathComponent)"
         var reports: [ClipReport] = []
         for clip in clips {
-            let report = try await replay(clip, colour: colour, interval: interval)
+            let report = try await replay(clip, colour: colour, interval: interval,
+                                          medianURL: outputDirectory.appendingPathComponent("\(runName)-\(clip.name)-median.png"))
             print("COURT-REPLAY " + report.line)
             reports.append(report)
         }
 
-        let outputDirectory = environment["RALLYIQ_COURT_REPLAY_OUT"].flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0) }
-            ?? FileManager.default.temporaryDirectory
-        let outputURL = outputDirectory
-            .appendingPathComponent("court-replay-\(URL(fileURLWithPath: rootPath).lastPathComponent).json")
+        let outputURL = outputDirectory.appendingPathComponent("\(runName).json")
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         try encoder.encode(ReplayOutput(colour: colour.rawValue, intervalSeconds: interval, clips: reports))
@@ -89,14 +92,20 @@ final class CourtLockReplayTests: XCTestCase {
 
     // MARK: - Replay
 
-    private func replay(_ clip: ReplayClip, colour: FrameColour, interval: TimeInterval) async throws -> ClipReport {
+    private func replay(
+        _ clip: ReplayClip,
+        colour: FrameColour,
+        interval: TimeInterval,
+        medianURL: URL
+    ) async throws -> ClipReport {
         let buffers = try clip.frames.map { try Self.cameraPixelBuffer(contentsOf: $0, colour: colour) }
         let truth = try XCTUnwrap(CourtHomographySolver.fit(landmarksPx: clip.truthLandmarksPx), "\(clip.name) truth")
 
         // Fed exactly as `LiveVisionEngine.startCourtAnalyzers` does.
         let detector = CountingCourtKeypointDetector(VisionCourtKeypointDetector())
         let feed = CourtAutoCalibrationFeed(detector: detector, modelAvailable: true)
-        func feedNext() async -> CourtAutoCalibrationFeedOutput {
+        var framesFed = 0
+        func nextFrame() -> (frame: CameraFrame, sourceSize: CGSize) {
             let pixelBuffer = buffers[framesFed % buffers.count]
             let frame = CameraFrame(pixelBuffer: pixelBuffer, time: Double(framesFed) * interval, orientation: .up)
             let sourceSize = CGSize(
@@ -104,18 +113,42 @@ final class CourtLockReplayTests: XCTestCase {
                 height: CVPixelBufferGetHeight(frame.pixelBuffer)
             )
             framesFed += 1
-            return await feed.process(frame, sourceSize: sourceSize)
+            return (frame, sourceSize)
         }
+        // Receives the same frames the calibrator copies before it locks, so it holds the same copies.
+        var frameCopies = CourtLineFrames()
+        var copySeconds = 0.0
         var lockedFit: CourtCalibrationFit?
-        var framesFed = 0
+        var refinement: CourtLineRefinement?
         var lastDebugLine = ""
         var inferenceSeconds = 0.0
         while lockedFit == nil, framesFed < frameBudget {
+            let (frame, sourceSize) = nextFrame()
+            copySeconds += timed { frameCopies.offer(frame) }.seconds
             let start = Date()
-            let output = await feedNext()
+            let output = await feed.process(frame, sourceSize: sourceSize)
             inferenceSeconds += Date().timeIntervalSince(start)
             lastDebugLine = output.debugLine
-            if let fit = output.fit, !output.isRecheckingHeldFit { lockedFit = fit }
+            if let fit = output.fit, !output.isRecheckingHeldFit {
+                lockedFit = fit
+                refinement = output.lineRefinement
+            }
+        }
+
+        // Time the median and the refiner on their own, and check the calibrator refined the same image.
+        var refinerTiming: RefinerTiming?
+        let median = timed { frameCopies.median() }
+        if let refinement, let image = median.value {
+            let rerun = timed { CourtLineRefiner.refine(refinement.input, in: image) }
+            XCTAssertEqual(rerun.value, refinement, "\(clip.name): the replay's median differs from the calibrator's")
+            try Self.writePNG(image, to: medianURL)
+            refinerTiming = RefinerTiming(
+                frameCopies: frameCopies.count,
+                offerSeconds: copySeconds,
+                medianSeconds: median.seconds,
+                refineSeconds: rerun.seconds,
+                medianImage: medianURL.lastPathComponent
+            )
         }
         let framesToLock = framesFed
 
@@ -127,7 +160,8 @@ final class CourtLockReplayTests: XCTestCase {
             var callsSoFar = await detector.calls
             var detectedLastFrame = false
             while framesFed < framesToLock + recheckFrameBudget {
-                let output = await feedNext()
+                let (frame, sourceSize) = nextFrame()
+                let output = await feed.process(frame, sourceSize: sourceSize)
                 let calls = await detector.calls
                 let detected = calls > callsSoFar
                 callsSoFar = calls
@@ -170,6 +204,7 @@ final class CourtLockReplayTests: XCTestCase {
         }
 
         let floorError = lockedFit.map { Self.floorErrorM(locked: $0.homography, truth: truth.homography) }
+        let networkFloorError = refinement.map { Self.floorErrorM(locked: $0.input, truth: truth.homography) }
         return ClipReport(
             clip: clip.name,
             isPortrait: CVPixelBufferGetHeight(buffers[0]) > CVPixelBufferGetWidth(buffers[0]),
@@ -180,6 +215,10 @@ final class CourtLockReplayTests: XCTestCase {
             reprojectionErrorPx: lockedFit?.reprojectionErrorPx,
             floorErrorMeanM: floorError?.mean,
             floorErrorWorstM: floorError?.worst,
+            networkFloorErrorMeanM: networkFloorError?.mean,
+            networkFloorErrorWorstM: networkFloorError?.worst,
+            lineRefinement: refinement.map(LineRefinementReport.init),
+            refinerTiming: refinerTiming,
             meanFrameSeconds: inferenceSeconds / Double(max(framesToLock, 1)),
             lastDebugLine: lastDebugLine,
             recheck: recheck,
@@ -206,6 +245,27 @@ final class CourtLockReplayTests: XCTestCase {
     }
 
     // MARK: - Frames
+
+    private func timed<T>(_ body: () -> T) -> (value: T, seconds: Double) {
+        let start = Date()
+        let value = body()
+        return (value, Date().timeIntervalSince(start))
+    }
+
+    private static func writePNG(_ image: CourtLineImage, to url: URL) throws {
+        guard let provider = CGDataProvider(data: Data(image.pixels) as CFData),
+              let cgImage = CGImage(
+                width: image.width, height: image.height, bitsPerComponent: 8, bitsPerPixel: 24,
+                bytesPerRow: image.width * 3, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.none.rawValue), provider: provider,
+                decode: nil, shouldInterpolate: false, intent: .defaultIntent
+              ),
+              let destination = CGImageDestinationCreateWithURL(url as CFURL, "public.png" as CFString, 1, nil) else {
+            throw ReplayError.unwritableMedian(url.lastPathComponent)
+        }
+        CGImageDestinationAddImage(destination, cgImage, nil)
+        guard CGImageDestinationFinalize(destination) else { throw ReplayError.unwritableMedian(url.lastPathComponent) }
+    }
 
     /// A JPEG decoded into an IOSurface-backed 32BGRA buffer, the format `LiveCamera` asks
     /// AVCapture for. The decoded bytes are copied unconverted (the context uses the image's own
@@ -279,6 +339,7 @@ private enum ReplayError: Error {
     case unreadableFrame(String)
     case unknownColour(String)
     case badCalibration(String)
+    case unwritableMedian(String)
 }
 
 /// One fixed-camera clip on disk: its frames in time order and its hand-measured landmarks.
@@ -319,8 +380,14 @@ private struct ClipReport: Encodable {
     var quality: String?
     var inliers: Int?
     var reprojectionErrorPx: Double?
+    /// Floor error of the locked fit: the line-refined fit when the refiner accepted it.
     var floorErrorMeanM: Double?
     var floorErrorWorstM: Double?
+    /// Floor error of the network fit the refiner started from.
+    var networkFloorErrorMeanM: Double?
+    var networkFloorErrorWorstM: Double?
+    var lineRefinement: LineRefinementReport?
+    var refinerTiming: RefinerTiming?
     var meanFrameSeconds: Double
     var lastDebugLine: String
     var recheck: RecheckReport?
@@ -332,11 +399,23 @@ private struct ClipReport: Encodable {
               let floorErrorMeanM, let floorErrorWorstM else {
             return "\(clip) NO LOCK\(isPortrait ? " (portrait)" : "") | \(lastDebugLine)"
         }
-        return String(
+        var line = String(
             format: "%@ lock frames=%d seconds=%.2f quality=%@ inliers=%d reproj=%.2fpx floor mean=%.1fcm worst=%.1fcm frame=%.0fms",
             clip, framesToLock, secondsToLock, quality, inliers ?? 0, reprojectionErrorPx,
             floorErrorMeanM * 100, floorErrorWorstM * 100, meanFrameSeconds * 1000
-        ) + (recheck.map { " | " + $0.line } ?? "")
+        )
+        if let lineRefinement, let networkFloorErrorMeanM, let networkFloorErrorWorstM {
+            let timing = refinerTiming.map {
+                String(format: " copies=%d copying=%.0fms median=%.0fms refine=%.0fms",
+                       $0.frameCopies, $0.offerSeconds * 1000, $0.medianSeconds * 1000, $0.refineSeconds * 1000)
+            } ?? ""
+            line += String(
+                format: " | network mean=%.1fcm worst=%.1fcm lines=%@%@",
+                networkFloorErrorMeanM * 100, networkFloorErrorWorstM * 100,
+                lineRefinement.accepted ? "ok" : "rejected (\(lineRefinement.reason))", timing
+            )
+        }
+        return line + (recheck.map { " | " + $0.line } ?? "")
     }
 }
 
@@ -375,6 +454,41 @@ private actor CountingCourtKeypointDetector: CourtKeypointDetecting {
         calls += 1
         return try await inner.detect(in: frame)
     }
+}
+
+private struct LineRefinementReport: Encodable {
+    var accepted: Bool
+    var reason: String
+    /// Row-major court-to-pixel matrices.
+    var networkHomography: [Double]
+    var refinedHomography: [Double]
+    var samplesPerLine: [String: Int]
+    var medianResidualBeforePx: Double?
+    var medianResidualAfterPx: Double?
+    var leaveOneOutShiftM: [String: Double]
+    var maxLandmarkShiftPx: Double?
+
+    init(_ refinement: CourtLineRefinement) {
+        accepted = refinement.accepted
+        reason = refinement.reason
+        networkHomography = Matrix3(refinement.input.courtToPixel).m
+        refinedHomography = Matrix3(refinement.homography.courtToPixel).m
+        samplesPerLine = refinement.samplesPerLine
+        medianResidualBeforePx = refinement.medianResidualBeforePx
+        medianResidualAfterPx = refinement.medianResidualAfterPx
+        leaveOneOutShiftM = refinement.leaveOneOutShiftM.mapValues { $0.isFinite ? $0 : -1 }
+        maxLandmarkShiftPx = refinement.maxLandmarkShiftPx
+    }
+}
+
+private struct RefinerTiming: Encodable {
+    var frameCopies: Int
+    /// Time spent offering every frame before the lock to the copies, most of it copying.
+    var offerSeconds: Double
+    var medianSeconds: Double
+    var refineSeconds: Double
+    /// File name of the median PNG, beside the report.
+    var medianImage: String
 }
 
 private struct ReplayOutput: Encodable {

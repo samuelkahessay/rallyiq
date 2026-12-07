@@ -26,6 +26,8 @@ The model's input and output are the `heatmap-v1` contract, written at the top o
 | `eval_court.py` | Scores a checkpoint with the app's own Court Lock gates, on labeled or unlabeled frames |
 | `export_court_coreml.py` | Exports a checkpoint to the Core ML package the app loads |
 | `compare_swift_parity.py` | Compares the app's Swift detector with this reference on the same frames |
+| `refine_court.py` | Refines a court fit against the lines visible in the image; the app's `CourtLineRefiner` ports it |
+| `compare_refine_parity.py` | Compares the app's Swift line refiner with `refine_court.py` on the same median image |
 | `synth_court.py` | Samples cameras and renders labeled synthetic court frames |
 | `synth_scene.py` | Draws one synthetic court scene: surfaces, glass, players, lighting |
 | `fetch_cc0_textures.py` | Downloads the CC0 photo textures the renderer uses |
@@ -91,9 +93,11 @@ TEST_RUNNER_RALLYIQ_COURT_CLIPS="$RALLYIQ_DATA"/court-clips TEST_RUNNER_RALLYIQ_
   -only-testing:RallyIQTests/CourtLockReplayTests
 python training/court/compare_swift_parity.py --weights run/last.pt --clips "$RALLYIQ_DATA"/court-clips \
   --report replay/court-replay-court-clips.json
+python training/court/compare_refine_parity.py --clips "$RALLYIQ_DATA"/court-clips \
+  --report replay/court-replay-court-clips.json
 ```
 
-The test prints, per clip, the frames and seconds to Court Lock, the fit, and the floor error in centimetres against the clip's `cal.json`. After the first Court Lock it keeps feeding the clip through five re-checks and prints how many re-check frames paused tracking, how many times the fit was swapped, and the floor error of the final fit. A clip comes from one fixed camera, so a paused frame or a swap is a false alarm, and the test fails on a swap. With parallel testing on, the printed lines do not reach the xcodebuild log; the JSON report has the same numbers.
+The report holds, per clip, the frames and seconds to Court Lock, the fit, and the floor error in centimetres against the clip's `cal.json`, for the network fit and for the locked fit, which is the line-refined fit when the refiner accepted it. After the first Court Lock the test keeps feeding the clip through five re-checks and reports how many re-check frames paused tracking, how many times the fit was swapped, and the floor error of the final fit. A clip comes from one fixed camera, so a paused frame or a swap is a false alarm, and the test fails on a swap. With parallel testing on, the printed lines do not reach the xcodebuild log; the JSON report has the same numbers. `compare_refine_parity.py` runs `refine_court.py` on the frame median the app refined against, from the same network fit, and prints how far apart the two refined fits put the floor.
 
 ## Tests
 

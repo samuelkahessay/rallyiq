@@ -65,7 +65,9 @@ struct CourtLineFeature: Sendable, Hashable {
 
 /// What one refinement did, for the debug HUD and the replay report.
 struct CourtLineRefinement: Sendable, Equatable {
-    /// The refit when `accepted`, else the input fit unchanged.
+    /// The fit the refiner started from.
+    var input: CourtHomography
+    /// The refit when `accepted`, else `input`.
     var homography: CourtHomography
     var accepted: Bool
     /// "ok", or why the refit was rejected.
@@ -129,14 +131,15 @@ struct CourtLineRefiner: CourtFitRefining {
         for radius in radii {
             samples = measure(current, image: image, radius: radius * scale)
             guard samples.count >= 2 * minSamplesPerLine else {
-                return CourtLineRefinement(homography: homography, accepted: false, reason: "\(samples.count) line samples")
+                return CourtLineRefinement(input: homography, homography: homography, accepted: false, reason: "\(samples.count) line samples")
             }
             guard let fitted = fit(current, samples.stacked(with: prior)) else {
-                return CourtLineRefinement(homography: homography, accepted: false, reason: "refit failed")
+                return CourtLineRefinement(input: homography, homography: homography, accepted: false, reason: "refit failed")
             }
             current = fitted
         }
         var report = guardRefit(h0, current, samples: samples, prior: prior, image: image)
+        report.input = homography
         report.homography = report.accepted ? CourtHomography(courtToPixel: current.simd) : homography
         return report
     }
@@ -392,6 +395,7 @@ struct CourtLineRefiner: CourtFitRefining {
         let shift = largestLandmarkShift(h0, h, image: image) / imageScale
 
         var report = CourtLineRefinement(
+            input: CourtHomography(courtToPixel: h0.simd),
             homography: CourtHomography(courtToPixel: h0.simd),
             accepted: false,
             reason: "ok",

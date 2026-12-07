@@ -501,6 +501,7 @@ final class CourtCalibratorTests: XCTestCase {
 
         func refine(_ homography: CourtHomography, in image: CourtLineImage) -> CourtLineRefinement {
             CourtLineRefinement(
+                input: homography,
                 homography: accepts ? CourtHomography(courtToPixel: Self.shift * homography.courtToPixel) : homography,
                 accepted: accepts,
                 reason: accepts ? "ok" : "rejected"

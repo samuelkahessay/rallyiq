@@ -337,6 +337,7 @@ actor CourtCalibrator {
         lineFrames.removeAll()
         guard let median, median.width == Int(sourceSize.width), median.height == Int(sourceSize.height) else {
             lastLineRefinement = CourtLineRefinement(
+                input: fit.homography,
                 homography: fit.homography,
                 accepted: false,
                 reason: median == nil ? "\(frameCount) frames" : "frame size differs from the fit's"
