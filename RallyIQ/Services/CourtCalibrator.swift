@@ -15,6 +15,15 @@ enum CourtCalibrationState: Sendable, Equatable {
     case fallbackRequired
 }
 
+/// A Court Lock as the calibrator holds it: `fit` is drawn and used for tracking, and is the
+/// line-refined fit when the refiner accepted it; `network` is the network fit it came from.
+/// Re-checks compare a fresh network fit with `network`, so the refiner's correction never reads
+/// as camera movement.
+private struct CourtLock: Sendable {
+    var fit: CourtCalibrationFit
+    var network: CourtHomography
+}
+
 /// A snapshot of the calibrator's last ingest, for the live debug HUD.
 struct CalibratorDebug: Sendable {
     var state: CourtCalibrationState
@@ -63,13 +72,14 @@ actor CourtCalibrator {
         /// (staying `.warmingUp`) before giving up to manual — mirrors the re-check budget so one
         /// bad frame no longer flips straight to `.fallbackRequired` and oscillates.
         var initialFailureFramesBeforeFallback: Int
-        /// Max gap (px) between a re-checked fit and the held lock, over the floor points in view
-        /// (`inViewDivergencePx`), for the two to be considered the *same* court. Within tolerance
-        /// the re-check is a verification pass (keep the held lock, no tracking pause); beyond it,
-        /// a genuine shift.
+        /// Max gap (px) between a re-checked network fit and the network fit behind the held lock,
+        /// over the floor points in view (`inViewDivergencePx`), for the two to be considered the
+        /// *same* court. Within tolerance the re-check is a verification pass (keep the held lock,
+        /// no tracking pause); beyond it, a genuine shift.
         var recheckAgreementTolerancePx: Double
-        /// Consecutive plausible fits that diverge from the held lock required before swapping to
-        /// the new geometry — sustained divergence, so a single noisy frame can't replace a good lock.
+        /// Consecutive plausible fits that diverge from the network fit behind the held lock
+        /// required before swapping to the new geometry — sustained divergence, so a single noisy
+        /// frame can't replace a good lock.
         var recheckDivergenceFramesBeforeSwap: Int
         /// Below this many median landmarks a re-check frame is treated as occlusion (pause,
         /// keep the held lock) rather than a geometry signal.
@@ -119,10 +129,13 @@ actor CourtCalibrator {
     private var consecutiveGoodFits = 0
     private var state: CourtCalibrationState = .idle
     private var lockedAt: TimeInterval = 0
-    private var heldLockDuringRecheck: CourtCalibrationFit?
+    /// The current Court Lock: nil before the first lock and after a fallback.
+    private var lock: CourtLock?
+    /// From the start of a re-check until it confirms or swaps `lock`.
+    private var isRechecking = false
     /// Consecutive re-check frames that couldn't see the court (occlusion / loss).
     private var consecutiveOcclusionFrames = 0
-    /// Consecutive plausible re-check fits that diverge from the held lock (sustained → swap).
+    /// Consecutive plausible re-check fits that diverge from the lock's network fit (sustained → swap).
     private var consecutiveDivergentFits = 0
     /// Consecutive non-lockable fits on the initial convergence path.
     private var consecutiveInitialFailures = 0
@@ -158,7 +171,8 @@ actor CourtCalibrator {
     /// stopped, so a lock from the old placement must never survive into the next session.
     func reset() {
         clearAccumulation()
-        heldLockDuringRecheck = nil
+        lock = nil
+        isRechecking = false
         consecutiveInitialFailures = 0
         lockedAt = 0
         state = .idle
@@ -186,7 +200,7 @@ actor CourtCalibrator {
     /// `CourtPoint`s, which is what `CourtHomographySolver.fit` expects.
     func ingest(_ frame: CameraFrame, sourceSize: CGSize) async -> CourtCalibrationState {
         // While locked and inside the trust window, skip detection entirely.
-        if case .locked(let fit) = state, heldLockDuringRecheck == nil {
+        if lock != nil, !isRechecking {
             if frame.time - lockedAt < configuration.recheckInterval {
                 return state
             }
@@ -194,7 +208,7 @@ actor CourtCalibrator {
             // convergence — keep the held lock and only pause tracking / swap once the evidence
             // actually says the tripod moved.
             clearAccumulation()
-            heldLockDuringRecheck = fit
+            isRechecking = true
         }
 
         let observation = try? await detector.detect(in: frame)
@@ -202,8 +216,8 @@ actor CourtCalibrator {
         framesSeen += 1
         lineFrames.offer(frame)
 
-        if let held = heldLockDuringRecheck {
-            return recheck(held: held, frame: frame, sourceSize: sourceSize)
+        if let lock {
+            return recheck(lock, frame: frame, sourceSize: sourceSize)
         }
         return initialConverge(frame: frame, sourceSize: sourceSize)
     }
@@ -230,9 +244,7 @@ actor CourtCalibrator {
         consecutiveInitialFailures = 0
         consecutiveGoodFits += 1
         if consecutiveGoodFits >= configuration.lockHoldFrames {
-            lockedAt = frame.time
-            heldLockDuringRecheck = nil
-            state = .locked(refinedLock(fit, sourceSize: sourceSize))
+            takeLock(fit, at: frame.time, sourceSize: sourceSize)
         } else {
             state = .warmingUp(framesSeen: framesSeen)
         }
@@ -242,10 +254,11 @@ actor CourtCalibrator {
     // MARK: - Re-check (verification of an existing lock)
 
     private func recheck(
-        held: CourtCalibrationFit,
+        _ lock: CourtLock,
         frame: CameraFrame,
         sourceSize: CGSize
     ) -> CourtCalibrationState {
+        let held = lock.fit
         // During the short re-warm the tripod is almost always still, so keep serving the held
         // lock as *trusted* (tracking continues) rather than blindly pausing every re-check cycle.
         if framesSeen < configuration.recheckWarmupFrames {
@@ -263,16 +276,18 @@ actor CourtCalibrator {
             return handleRecheckOcclusion(held: held)
         }
 
-        let divergence = Self.inViewDivergencePx(candidate.homography, from: held.homography, sourceSize: sourceSize)
+        // Network fit against network fit: the held fit may be line-refined, and refinement can
+        // move it further than the tolerance on a still camera.
+        let divergence = Self.inViewDivergencePx(candidate.homography, from: lock.network, sourceSize: sourceSize)
         lastReprojErrorPx = candidate.reprojectionErrorPx
         consecutiveOcclusionFrames = 0
 
         if divergence <= configuration.recheckAgreementTolerancePx {
-            // Verification pass: the re-checked fit agrees with the held lock. Keep the held fit
-            // (no overlay jitter), refresh the trust window, and never pause tracking.
+            // Verification pass: the camera has not moved. Keep the held fit (no overlay jitter,
+            // no second refinement), refresh the trust window, and never pause tracking.
             consecutiveDivergentFits = 0
             lockedAt = frame.time
-            heldLockDuringRecheck = nil
+            isRechecking = false
             clearAccumulation()
             state = .locked(held)
             return state
@@ -281,12 +296,8 @@ actor CourtCalibrator {
         // Genuine shift: require sustained divergence before replacing a good lock.
         consecutiveDivergentFits += 1
         if consecutiveDivergentFits >= configuration.recheckDivergenceFramesBeforeSwap {
-            let swapped = refinedLock(candidate, sourceSize: sourceSize)
-            lockedAt = frame.time
-            heldLockDuringRecheck = nil
-            consecutiveDivergentFits = 0
+            takeLock(candidate, at: frame.time, sourceSize: sourceSize)
             clearAccumulation()
-            state = .locked(swapped)
         } else {
             // Pause tracking (draw the held fit) while we confirm the divergence is real.
             state = .rechecking(held: held)
@@ -301,7 +312,8 @@ actor CourtCalibrator {
         if consecutiveOcclusionFrames >= configuration.recheckFailureFramesBeforeFallback {
             // Sustained inability to see the court (camera moved to a wall, bag over the lens):
             // stop serving a lock we can no longer verify.
-            heldLockDuringRecheck = nil
+            lock = nil
+            isRechecking = false
             state = .fallbackRequired
             return state
         }
@@ -326,6 +338,16 @@ actor CourtCalibrator {
             return nil
         }
         return fit
+    }
+
+    /// Locks on `network`, line-refined when the refiner accepts, and keeps `network` for re-checks.
+    /// Reads the frame copies, so call it before `clearAccumulation()`.
+    private func takeLock(_ network: CourtCalibrationFit, at time: TimeInterval, sourceSize: CGSize) {
+        let fit = refinedLock(network, sourceSize: sourceSize)
+        lock = CourtLock(fit: fit, network: network.homography)
+        lockedAt = time
+        isRechecking = false
+        state = .locked(fit)
     }
 
     /// `fit` with its homography refined against the court lines in the median of the frame
