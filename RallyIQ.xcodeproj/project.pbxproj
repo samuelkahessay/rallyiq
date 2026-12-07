@@ -116,7 +116,6 @@
 		FACECAFE0026D23E4B598F26 /* CameraFrame.swift in Sources */ = {isa = PBXBuildFile; fileRef = FACECAFE0025D23E4B598F25 /* CameraFrame.swift */; };
 		FACECAFE0028D23E4B598F28 /* LiveOverlayProjection.swift in Sources */ = {isa = PBXBuildFile; fileRef = FACECAFE0027D23E4B598F27 /* LiveOverlayProjection.swift */; };
 		FACECAFE002AD23E4B598F2A /* ThermalCadence.swift in Sources */ = {isa = PBXBuildFile; fileRef = FACECAFE0029D23E4B598F29 /* ThermalCadence.swift */; };
-		FACECAFE002CD23E4B598F2C /* CoreMLModelLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = FACECAFE002BD23E4B598F2B /* CoreMLModelLoader.swift */; };
 		FACECAFE002ED23E4B598F2E /* ThermalCadenceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FACECAFE002DD23E4B598F2D /* ThermalCadenceTests.swift */; };
 		FACECAFE0030D23E4B598F30 /* CaptureProfile.swift in Sources */ = {isa = PBXBuildFile; fileRef = FACECAFE002FD23E4B598F2F /* CaptureProfile.swift */; };
 		FACECAFE0032D23E4B598F32 /* LiveCamera.swift in Sources */ = {isa = PBXBuildFile; fileRef = FACECAFE0031D23E4B598F31 /* LiveCamera.swift */; };
@@ -255,7 +254,6 @@
 		FACECAFE0025D23E4B598F25 /* CameraFrame.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraFrame.swift; sourceTree = "<group>"; };
 		FACECAFE0027D23E4B598F27 /* LiveOverlayProjection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveOverlayProjection.swift; sourceTree = "<group>"; };
 		FACECAFE0029D23E4B598F29 /* ThermalCadence.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThermalCadence.swift; sourceTree = "<group>"; };
-		FACECAFE002BD23E4B598F2B /* CoreMLModelLoader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoreMLModelLoader.swift; sourceTree = "<group>"; };
 		FACECAFE002DD23E4B598F2D /* ThermalCadenceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThermalCadenceTests.swift; sourceTree = "<group>"; };
 		FACECAFE002FD23E4B598F2F /* CaptureProfile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureProfile.swift; sourceTree = "<group>"; };
 		FACECAFE0031D23E4B598F31 /* LiveCamera.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveCamera.swift; sourceTree = "<group>"; };
@@ -359,7 +357,6 @@
 				FACECAFE0025D23E4B598F25 /* CameraFrame.swift */,
 				FACECAFE0027D23E4B598F27 /* LiveOverlayProjection.swift */,
 				FACECAFE0029D23E4B598F29 /* ThermalCadence.swift */,
-				FACECAFE002BD23E4B598F2B /* CoreMLModelLoader.swift */,
 				FACECAFE0035D23E4B598F35 /* FrameDistributor.swift */,
 				FACECAFE002FD23E4B598F2F /* CaptureProfile.swift */,
 				FACECAFE0023D23E4B598F23 /* CourtMobilityMetrics.swift */,
@@ -672,7 +669,6 @@
 				FACECAFE0026D23E4B598F26 /* CameraFrame.swift in Sources */,
 				FACECAFE0028D23E4B598F28 /* LiveOverlayProjection.swift in Sources */,
 				FACECAFE002AD23E4B598F2A /* ThermalCadence.swift in Sources */,
-				FACECAFE002CD23E4B598F2C /* CoreMLModelLoader.swift in Sources */,
 				FACECAFE0036D23E4B598F36 /* FrameDistributor.swift in Sources */,
 				FACECAFE0030D23E4B598F30 /* CaptureProfile.swift in Sources */,
 				FACECAFE0020D23E4B598F20 /* CourtPlayersOverlayView.swift in Sources */,

@@ -9,7 +9,10 @@ struct ModelAvailability: Sendable, Equatable {
 
     static func probe(bundle: Bundle = .main) -> ModelAvailability {
         ModelAvailability(
-            courtKeypoints: CoreMLModelLoader.visionModel(named: "CourtKeypointModel", in: bundle) != nil
+            courtKeypoints: VisionCourtKeypointDetector.loadValidatedModel(
+                named: VisionCourtKeypointDetector.bundledModelName,
+                bundle: bundle
+            ) != nil
         )
     }
 }

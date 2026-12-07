@@ -94,8 +94,11 @@ final class VisionCourtKeypointDetector: CourtKeypointDetecting, @unchecked Send
     private let ciContext: CIContext
     private let pixelBufferPool: CVPixelBufferPool?
 
+    /// Resource name of the compiled court model in the app bundle.
+    static let bundledModelName = "CourtKeypointModel"
+
     init(
-        modelName: String = "CourtKeypointModel",
+        modelName: String = bundledModelName,
         minimumKeypointConfidence: Double = 0.30,
         expectedModelInputSize: Double = 480  // fallback only when no model is bundled (v1 = 480)
     ) {
@@ -145,8 +148,9 @@ final class VisionCourtKeypointDetector: CourtKeypointDetecting, @unchecked Send
 
     /// Loads the compiled model and enforces its input size and metadata contract before use. Returns the
     /// Vision model and its real square input side, or nil when the model is absent or violates the
-    /// contract — the caller then degrades to the manual tap flow.
-    private static func loadValidatedModel(
+    /// contract — the caller then degrades to the manual tap flow. `ModelAvailability` uses the same
+    /// check, so the UI never offers automatic Court Lock that the detector would refuse.
+    static func loadValidatedModel(
         named name: String,
         bundle: Bundle = .main
     ) -> (model: VNCoreMLModel, inputSize: Double)? {
