@@ -8,15 +8,16 @@ Everything runs on the iPhone. RallyIQ has no server and no accounts, and your v
 
 RallyIQ is not on the App Store yet. The current build has these limitations:
 
-- Court Lock is manual. After recording, you tap 10 court floor landmarks on a paused frame. The automatic court model is being retrained under a permissive license.
-- Movement stats (distance from the T, return to the T, court coverage) are measured only while Court Lock holds during recording. Because Court Lock is manual for now, this build records and calibrates Sessions but does not produce movement stats.
+- Court Lock is automatic when the court model is installed: the app finds the court lines while you record. Run `scripts/fetch-court-model` before you build. Without the model, Court Lock is manual: after recording, you tap 10 court floor landmarks on a paused frame.
+- Movement stats (distance from the T, return to the T, court coverage) are measured only while Court Lock holds during recording, so they need the court model.
+- The court model's accuracy has been measured on recorded footage with the training tools. Automatic Court Lock and movement stats have not yet been tested live on an iPhone.
 - Swing Studio works: it detects your swings live and gives spoken Cues.
 - Rally detection, scoring, and ball tracking are not built yet.
 
 The plan, in order:
 
 1. Build an evaluation set from courts that the models never train on.
-2. Retrain the court keypoint model so that Court Lock is automatic.
+2. Retrain the court keypoint model so that Court Lock is automatic. Version 0.1 is done; it is published at https://huggingface.co/skahessay/squash-court-keypoint-s in Core ML, ONNX, TensorFlow Lite and safetensors.
 3. Run Live Analysis for a full 45-minute match on an iPhone 15 Pro without throttling.
 4. Detect Rallies, Serves, and the Score.
 5. Build the Replay and the Findings.
@@ -29,15 +30,26 @@ The plan, in order:
 | `RallyIQ/` | The SwiftUI app: capture, on-device vision, Sessions, Swing Studio |
 | `RallyIQTests/` | Unit tests |
 | `Packages/SyncKit/` | iCloud sync for Sessions and Swing Studio data |
-| `training/` | Python tools that build training data for the on-device models |
+| `training/` | Python tools that build training data for the on-device models, and train and evaluate them |
 | `docs/adr/` | Architecture decisions and the reasons for them |
 | `GLOSSARY.md` | The domain terms used in code and in the app |
+
+## Models
+
+The app's models are trained from scratch with the tools in `training/` and published on Hugging Face under Apache-2.0. The weights are not in this repository.
+
+| Model | What it does | Formats | Where |
+|---|---|---|---|
+| Court keypoints, small (v0.1) | Finds the 10 floor landmarks of a squash court for automatic Court Lock. Floor error 3.9 cm median on held-out recordings, 0.3–2.7 cm after the app's line refinement. | Core ML, ONNX, TensorFlow Lite, safetensors | [huggingface.co/skahessay/squash-court-keypoint-s](https://huggingface.co/skahessay/squash-court-keypoint-s) |
+
+`scripts/fetch-court-model` downloads the pinned version into the app. The ball detector in `training/ball/` is not published yet.
 
 ## Build and test
 
 You need Xcode 27 or later. The app targets iOS 26.
 
 ```sh
+scripts/fetch-court-model      # download the court model, for automatic Court Lock
 open RallyIQ.xcodeproj         # set your own signing team to run on a device
 scripts/test-ios               # build and run the unit tests on a simulator
 ```

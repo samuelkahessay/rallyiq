@@ -28,6 +28,14 @@ final class CourtCalibratorTests: XCTestCase {
         SIMD3<Double>(1, 4, 0),
         SIMD3<Double>(500, 500, 1)
     ))
+    // A camera 0.3 m behind the back wall, 1.3 m up, tilted 18° down, focal 1200 px: all ten
+    // landmarks are in the 1920x1080 frame, but the back corners project to y ≈ 2538, about
+    // 1,460 px below it, and thousands of pixels to either side.
+    private let closeBehindBackWallH = simd_double3x3(columns: (
+        SIMD3<Double>(120.4839, 0, 0),
+        SIMD3<Double>(-91.6696, -14.3326, -0.0955),
+        SIMD3<Double>(574.4516, 314.7859, 1)
+    ))
     private let sourceSize = CGSize(width: 1920, height: 1080)
 
     private func project(_ court: SIMD2<Double>, using h: simd_double3x3) -> CourtPoint {
@@ -314,6 +322,70 @@ final class CourtCalibratorTests: XCTestCase {
         XCTAssertEqual(callsInWindow, 2, "trust window refreshed after a passing re-check")
     }
 
+    func testStillCameraCloseBehindBackWallPassesEveryRecheckDespiteLandmarkJitter() async {
+        // Close behind the back wall, 2 px of landmark jitter swings the far-off-frame back
+        // corners by hundreds of pixels while the court in view moves by a few. A still camera
+        // must pass every re-check: never pause tracking, never swap the held fit.
+        let backCorner = project(SIMD2(0, Double(SquashCourtGeometry.courtLengthM)), using: closeBehindBackWallH)
+        XCTAssertGreaterThan(backCorner.y - sourceSize.height, 1000, "fixture: back corners far below the frame")
+
+        let recheckCycles = 6
+        let jitter = makeNoise()
+        let queue = [observation(using: closeBehindBackWallH)]
+            + (0..<recheckCycles).map { _ in observation(using: closeBehindBackWallH, noise: { 2 * jitter() }) }
+        let calibrator = CourtCalibrator(
+            detector: FakeCourtKeypointDetector(queue: queue),
+            configuration: .init(warmupFrames: 1, lockHoldFrames: 1, recheckInterval: 1.0, recheckWarmupFrames: 1)
+        )
+
+        let lock = await calibrator.ingest(frame(at: 0.0), sourceSize: sourceSize)
+        guard case .locked(let held) = lock else { return XCTFail("expected a lock, got \(lock)") }
+
+        for cycle in 1...recheckCycles {
+            let state = await calibrator.ingest(frame(at: Double(cycle) * 1.5), sourceSize: sourceSize)
+            guard case .locked(let fit) = state else {
+                return XCTFail("re-check \(cycle) on a still camera must stay .locked, got \(state)")
+            }
+            XCTAssertEqual(fit.homography, held.homography, "re-check \(cycle) swapped the held fit")
+        }
+    }
+
+    func testCloseBehindBackWallCameraShiftIsSwappedAfterSustainedDivergence() async {
+        // A real bump moves the visible court by 60 px, past the 40 px tolerance. It must still
+        // pause tracking and then swap after the sustained-divergence count.
+        let shift = simd_double3x3(columns: (SIMD3(1, 0, 0), SIMD3(0, 1, 0), SIMD3(48, 36, 1)))
+        let shiftedH = shift * closeBehindBackWallH
+        let swapAfter = CourtCalibrator.Configuration().recheckDivergenceFramesBeforeSwap
+        let calibrator = CourtCalibrator(
+            detector: FakeCourtKeypointDetector(queue: [observation(using: closeBehindBackWallH)]
+                + Array(repeating: observation(using: shiftedH), count: swapAfter)),
+            configuration: .init(warmupFrames: 1, lockHoldFrames: 1, recheckInterval: 1.0, recheckWarmupFrames: 1)
+        )
+
+        let lock = await calibrator.ingest(frame(at: 0.0), sourceSize: sourceSize)
+        guard case .locked(let held) = lock else { return XCTFail("expected a lock, got \(lock)") }
+
+        for index in 1..<swapAfter {
+            let state = await calibrator.ingest(frame(at: 1.5 + Double(index) * 0.1), sourceSize: sourceSize)
+            XCTAssertEqual(state, .rechecking(held: held), "divergent frame \(index) pauses on the held fit")
+        }
+        let swapped = await calibrator.ingest(frame(at: 1.5 + Double(swapAfter) * 0.1), sourceSize: sourceSize)
+        guard case .locked(let fit) = swapped else { return XCTFail("expected a swap, got \(swapped)") }
+        let tCourt = SIMD2(Double(SquashCourtGeometry.tPointM.x), Double(SquashCourtGeometry.tPointM.y))
+        let moved = fit.homography.pixel(forCourtMeters: tCourt)
+        let expected = project(tCourt, using: shiftedH)
+        XCTAssertEqual(moved.x, expected.x, accuracy: 1)
+        XCTAssertEqual(moved.y, expected.y, accuracy: 1)
+    }
+
+    func testDivergenceIsInfiniteWhenTheHeldCourtIsOutOfView() {
+        // No floor point of the held fit lands in the frame, so agreement cannot be shown.
+        let offFrame = CourtHomography(courtToPixel: simd_double3x3(columns: (
+            SIMD3(175, 10, 0), SIMD3(5, 80, 0.012), SIMD3(5000, 200, 1)
+        )))
+        XCTAssertEqual(CourtCalibrator.inViewDivergencePx(offFrame, from: offFrame, sourceSize: sourceSize), .infinity)
+    }
+
     func testOcclusionKeepsHeldLockThenFallsBackAfterSustainedLoss() async {
         // Foreground occlusion during a rest (detector finds nothing) is NOT a geometry shift.
         // The held lock must be kept and drawn while paused (.rechecking), burning only the occlusion
@@ -417,5 +489,192 @@ final class CourtCalibratorTests: XCTestCase {
         XCTAssertEqual(quality(of: state), .full, "temporal veto keeps t_point clean")
         XCTAssertTrue(fit(of: state)?.inliers.contains(.tPoint) ?? false, "t_point survives as an inlier")
         XCTAssertLessThan(fit(of: state)?.reprojectionErrorPx ?? .greatestFiniteMagnitude, 3.0)
+    }
+
+    // MARK: - Line refinement
+
+    /// Moves every fit `dx` px right when it accepts, so a refined lock is easy to tell apart.
+    private struct ShiftingRefiner: CourtFitRefining {
+        var accepts: Bool
+        var dx: Double = 3
+
+        func refine(_ homography: CourtHomography, in image: CourtLineImage) -> CourtLineRefinement {
+            let shift = simd_double3x3(columns: (SIMD3(1, 0, 0), SIMD3(0, 1, 0), SIMD3(dx, 0, 1)))
+            return CourtLineRefinement(
+                input: homography,
+                homography: accepts ? CourtHomography(courtToPixel: shift * homography.courtToPixel) : homography,
+                accepted: accepts,
+                reason: accepts ? "ok" : "rejected"
+            )
+        }
+    }
+
+    /// Full-size frames (the refiner needs them) 0.4 s apart, so each one is copied.
+    private let fullSizeBuffer = makeTestPixelBuffer(width: 1920, height: 1080)
+
+    private func fullSizeFrame(_ index: Int) -> CameraFrame {
+        CameraFrame(pixelBuffer: fullSizeBuffer, time: Double(index) * 0.4, orientation: .up)
+    }
+
+    private func assertPixel(
+        of state: CourtCalibrationState,
+        matches h: simd_double3x3,
+        shiftedBy dx: Double,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        let t = SIMD2(Double(SquashCourtGeometry.tPointM.x), Double(SquashCourtGeometry.tPointM.y))
+        guard let locked = fit(of: state)?.homography.pixel(forCourtMeters: t) else {
+            return XCTFail("expected a lock, got \(state)", file: file, line: line)
+        }
+        let expected = project(t, using: h)
+        XCTAssertEqual(locked.x, expected.x + dx, accuracy: 0.01, file: file, line: line)
+        XCTAssertEqual(locked.y, expected.y, accuracy: 0.01, file: file, line: line)
+    }
+
+    func testLockUsesTheRefinedFitWhenTheRefinerAcceptsIt() async {
+        let calibrator = CourtCalibrator(
+            detector: FakeCourtKeypointDetector(returning: observation(using: trueH)),
+            refiner: ShiftingRefiner(accepts: true),
+            configuration: .init(warmupFrames: 5, lockHoldFrames: 1, recheckInterval: 100)
+        )
+        var state: CourtCalibrationState = .idle
+        for index in 0..<5 { state = await calibrator.ingest(fullSizeFrame(index), sourceSize: sourceSize) }
+
+        assertPixel(of: state, matches: trueH, shiftedBy: 3)
+        let accepted = await calibrator.debugSnapshot().lineRefinement?.accepted
+        XCTAssertEqual(accepted, true)
+    }
+
+    func testLockKeepsTheNetworkFitWhenTheRefinerRejects() async {
+        let calibrator = CourtCalibrator(
+            detector: FakeCourtKeypointDetector(returning: observation(using: trueH)),
+            refiner: ShiftingRefiner(accepts: false),
+            configuration: .init(warmupFrames: 5, lockHoldFrames: 1, recheckInterval: 100)
+        )
+        var state: CourtCalibrationState = .idle
+        for index in 0..<5 { state = await calibrator.ingest(fullSizeFrame(index), sourceSize: sourceSize) }
+
+        assertPixel(of: state, matches: trueH, shiftedBy: 0)
+        let accepted = await calibrator.debugSnapshot().lineRefinement?.accepted
+        XCTAssertEqual(accepted, false)
+    }
+
+    func testLockKeepsTheNetworkFitWithFewerThanFiveFrameCopies() async {
+        let calibrator = CourtCalibrator(
+            detector: FakeCourtKeypointDetector(returning: observation(using: trueH)),
+            refiner: ShiftingRefiner(accepts: true),
+            configuration: .init(warmupFrames: 4, lockHoldFrames: 1, recheckInterval: 100)
+        )
+        var state: CourtCalibrationState = .idle
+        for index in 0..<4 { state = await calibrator.ingest(fullSizeFrame(index), sourceSize: sourceSize) }
+
+        assertPixel(of: state, matches: trueH, shiftedBy: 0)
+        let reason = await calibrator.debugSnapshot().lineRefinement?.reason
+        XCTAssertEqual(reason, "4 frames")
+    }
+
+    func testRecheckSwapLocksOnTheRefinedNewFit() async {
+        let calibrator = CourtCalibrator(
+            detector: FakeCourtKeypointDetector(queue: Array(repeating: observation(using: trueH), count: 5)
+                + Array(repeating: observation(using: shiftedH), count: 6)),
+            refiner: ShiftingRefiner(accepts: true),
+            configuration: .init(
+                warmupFrames: 5, lockHoldFrames: 1, recheckInterval: 1,
+                recheckWarmupFrames: 5, recheckDivergenceFramesBeforeSwap: 2
+            )
+        )
+        var state: CourtCalibrationState = .idle
+        for index in 0..<5 { state = await calibrator.ingest(fullSizeFrame(index), sourceSize: sourceSize) }
+        assertPixel(of: state, matches: trueH, shiftedBy: 3)
+
+        // The re-check starts at 2.8 s, past the 1 s trust window; the sixth frame completes the swap.
+        for index in 7..<13 { state = await calibrator.ingest(fullSizeFrame(index), sourceSize: sourceSize) }
+        assertPixel(of: state, matches: shiftedH, shiftedBy: 3)
+    }
+
+    /// Past the 40 px re-check tolerance over the floor in view.
+    private let refinementBeyondTolerancePx = 60.0
+
+    /// Feeds full-size frames `range` and returns each state, counting the re-checks that finished:
+    /// once locked, the calibrator calls the detector only while it re-checks.
+    private func feed(
+        _ calibrator: CourtCalibrator,
+        detector: FakeCourtKeypointDetector,
+        frames range: Range<Int>
+    ) async -> (states: [CourtCalibrationState], finishedRechecks: Int) {
+        var states: [CourtCalibrationState] = []
+        var finished = 0
+        var calls = await detector.callCount
+        var detectedLastFrame = false
+        for index in range {
+            states.append(await calibrator.ingest(fullSizeFrame(index), sourceSize: sourceSize))
+            let now = await detector.callCount
+            if now == calls, detectedLastFrame { finished += 1 }
+            detectedLastFrame = now > calls
+            calls = now
+        }
+        return (states, finished)
+    }
+
+    func testStillCameraStaysLockedOnTheRefinedFitWhenRefinementMovedItPastTheRecheckTolerance() async {
+        // The refiner moves the lock further than the re-check tolerance. A re-check's fresh fit
+        // comes from the network, so it must be compared with the network fit the lock came from:
+        // a still camera with small landmark jitter never pauses tracking or swaps.
+        let jitter = makeNoise()
+        let detector = FakeCourtKeypointDetector(queue: Array(repeating: observation(using: trueH), count: 5)
+            + (0..<80).map { _ in observation(using: trueH, noise: jitter) })
+        let calibrator = CourtCalibrator(
+            detector: detector,
+            refiner: ShiftingRefiner(accepts: true, dx: refinementBeyondTolerancePx),
+            configuration: .init(warmupFrames: 5, lockHoldFrames: 1, recheckInterval: 1, recheckWarmupFrames: 5)
+        )
+        var state: CourtCalibrationState = .idle
+        for index in 0..<5 { state = await calibrator.ingest(fullSizeFrame(index), sourceSize: sourceSize) }
+        assertPixel(of: state, matches: trueH, shiftedBy: refinementBeyondTolerancePx)
+        guard case .locked(let refined) = state else { return XCTFail("expected a lock, got \(state)") }
+
+        let run = await feed(calibrator, detector: detector, frames: 5..<60)
+        XCTAssertGreaterThanOrEqual(run.finishedRechecks, 5)
+        for (offset, state) in run.states.enumerated() {
+            XCTAssertEqual(state, .locked(refined), "frame \(offset + 5) left the refined lock")
+        }
+    }
+
+    func testRecheckAfterASwapComparesWithTheNewNetworkFit() async {
+        // A genuine move swaps to the refined new fit after the sustained-divergence count. The
+        // re-checks that follow on the moved, still camera keep that refined fit.
+        let jitter = makeNoise()
+        let swapAfter = 2
+        let detector = FakeCourtKeypointDetector(queue: Array(repeating: observation(using: trueH), count: 5)
+            + (0..<80).map { _ in observation(using: shiftedH, noise: jitter) })
+        let calibrator = CourtCalibrator(
+            detector: detector,
+            refiner: ShiftingRefiner(accepts: true, dx: refinementBeyondTolerancePx),
+            configuration: .init(
+                warmupFrames: 5, lockHoldFrames: 1, recheckInterval: 1,
+                recheckWarmupFrames: 5, recheckDivergenceFramesBeforeSwap: swapAfter
+            )
+        )
+        var state: CourtCalibrationState = .idle
+        for index in 0..<5 { state = await calibrator.ingest(fullSizeFrame(index), sourceSize: sourceSize) }
+        guard case .locked(let first) = state else { return XCTFail("expected a lock, got \(state)") }
+
+        // Two frames in the trust window, four of re-check warm-up, then the divergent frames.
+        let moved = await feed(calibrator, detector: detector, frames: 5..<(11 + swapAfter))
+        XCTAssertEqual(moved.states.dropLast(swapAfter).last, .locked(first))
+        XCTAssertEqual(moved.states.dropLast().last, .rechecking(held: first))
+        guard let swappedState = moved.states.last, case .locked(let swapped) = swappedState else {
+            return XCTFail("expected a swap, got \(moved.states)")
+        }
+        XCTAssertEqual(swapped.homography.pixel(forCourtMeters: SIMD2(3.2, 5.44)).x,
+                       project(SIMD2(3.2, 5.44), using: shiftedH).x + refinementBeyondTolerancePx,
+                       accuracy: 2, "the swapped fit is refined")
+
+        let after = await feed(calibrator, detector: detector, frames: (11 + swapAfter)..<70)
+        XCTAssertGreaterThanOrEqual(after.finishedRechecks, 5)
+        for (offset, state) in after.states.enumerated() {
+            XCTAssertEqual(state, .locked(swapped), "frame \(offset + 11 + swapAfter) left the swapped lock")
+        }
     }
 }

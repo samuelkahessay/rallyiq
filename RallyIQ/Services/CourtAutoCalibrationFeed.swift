@@ -12,6 +12,8 @@ struct CourtAutoCalibrationFeedOutput: Sendable, Equatable {
     /// belong to a bumped tripod; drawing consumers can keep rendering it.
     var isRecheckingHeldFit: Bool = false
     var debugLine: String
+    /// What the line refiner did at the last lock or swap.
+    var lineRefinement: CourtLineRefinement?
 }
 
 final class CourtAutoCalibrationFeed: @unchecked Sendable {
@@ -78,7 +80,8 @@ final class CourtAutoCalibrationFeed: @unchecked Sendable {
                 modelAvailable: modelAvailable,
                 frameSize: sourceSize,
                 snapshot: snapshot
-            )
+            ),
+            lineRefinement: snapshot.lineRefinement
         )
     }
 
@@ -107,9 +110,10 @@ final class CourtAutoCalibrationFeed: @unchecked Sendable {
         case .fallbackRequired: state = "fallback"
         }
         let err = snapshot.reprojErrorPx >= 0 ? String(format: "%.0f", snapshot.reprojErrorPx) : "-"
+        let lines = snapshot.lineRefinement.map { $0.accepted ? " lines:ok" : " lines:no" } ?? ""
         return "model:\(modelAvailable ? "ON" : "OFF") "
             + "\(Int(frameSize.width))x\(Int(frameSize.height)) "
             + "kp:\(snapshot.acceptedKeypoints)/\(snapshot.rawKeypoints) "
-            + "med:\(snapshot.medianLandmarks) err:\(err) \(state)"
+            + "med:\(snapshot.medianLandmarks) err:\(err) \(state)\(lines)"
     }
 }

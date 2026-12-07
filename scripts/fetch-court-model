@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Download the court keypoint model into the app's resources, so the next build bundles it and
+# Court Lock is automatic. Without the model the app falls back to manual Court Lock.
+# Usage: scripts/fetch-court-model
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+# The published model and the hash of its zip. Change both together to ship a new model.
+REPO="skahessay/squash-court-keypoint-s"
+VERSION="v0.1"
+SHA256="fd673979ee2c444b29947e0c05e0778d1679d8abb5425809882d5e822ef231cd"
+
+DEST="RallyIQ/Resources"
+URL="https://huggingface.co/$REPO/resolve/$VERSION/CourtKeypointModel.mlpackage.zip"
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+
+curl --fail --silent --show-error --location --retry 3 --output "$TMP/model.zip" "$URL"
+actual="$(shasum -a 256 "$TMP/model.zip" | cut -d' ' -f1)"
+if [ "$actual" != "$SHA256" ]; then
+  echo "error: $URL has SHA-256 $actual, expected $SHA256" >&2
+  exit 1
+fi
+rm -rf "$DEST/CourtKeypointModel.mlpackage"
+unzip -q "$TMP/model.zip" -d "$DEST"
+echo "Installed court model $VERSION in $DEST/CourtKeypointModel.mlpackage"

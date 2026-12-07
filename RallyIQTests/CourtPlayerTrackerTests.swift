@@ -350,6 +350,255 @@ final class CourtPlayerTrackerTests: XCTestCase {
     }
 }
 
+/// Identity across crossings, occlusion and re-entry: where position alone is ambiguous the
+/// tracker uses each Player's clothing-colour signature.
+final class CourtPlayerTrackerAppearanceTests: XCTestCase {
+    private let homography = CourtHomography(
+        courtToPixel: simd_double3x3(columns: (
+            SIMD3<Double>(100, 0, 0),
+            SIMD3<Double>(0, 100, 0),
+            SIMD3<Double>(0, 0, 1)
+        ))
+    )
+
+    private let reference = FrameColorReference(samples: [
+        AppearanceColorSample(red: 0.78, green: 0.76, blue: 0.72),
+        AppearanceColorSample(red: 0.55, green: 0.40, blue: 0.28)
+    ])
+    private lazy var redShirt = signature(
+        shirt: AppearanceColorSample(red: 0.85, green: 0.12, blue: 0.12),
+        shorts: AppearanceColorSample(red: 0.08, green: 0.08, blue: 0.30)
+    )
+    private lazy var blueShirt = signature(
+        shirt: AppearanceColorSample(red: 0.12, green: 0.25, blue: 0.85),
+        shorts: AppearanceColorSample(red: 0.92, green: 0.92, blue: 0.92)
+    )
+
+    // Two Players standing side by side swap sides in one tick, with no velocity to predict it.
+    // Position alone pairs each track with the nearer detection, which is the other Player.
+    func testPlayersExchangingSidesWhileAdjacentKeepTheirIdentity() {
+        var tracker = trackerWithPlayersAdjacent(left: redShirt, right: blueShirt)
+
+        let crossed = tracker.update(
+            detections: [detection(at: SIMD2(2.7, 6.0), redOrBlue: blueShirt), detection(at: SIMD2(3.3, 6.0), redOrBlue: redShirt)],
+            time: 1.2,
+            homography: homography
+        )
+        let apart = tracker.update(
+            detections: [detection(at: SIMD2(2.0, 6.0), redOrBlue: blueShirt), detection(at: SIMD2(4.0, 6.0), redOrBlue: redShirt)],
+            time: 1.4,
+            homography: homography
+        )
+
+        XCTAssertEqual(position(of: .player1, in: crossed).x, 3.3, accuracy: 0.001, "P1 wears red and is now on the right")
+        XCTAssertEqual(position(of: .player2, in: crossed).x, 2.7, accuracy: 0.001)
+        XCTAssertEqual(position(of: .player1, in: apart).x, 4.0, accuracy: 0.001)
+        XCTAssertEqual(position(of: .player2, in: apart).x, 2.0, accuracy: 0.001)
+    }
+
+    // Player 2 steps across and hides Player 1 behind them: the one detection that remains is
+    // Player 2, even though Player 1's last position is nearer to it.
+    func testLoneDetectionGoesToTheLookalikeNotTheNearerTrack() {
+        var tracker = trackerWithPlayers(left: (2.6, redShirt), right: (3.4, blueShirt))
+
+        let occluded = tracker.update(
+            detections: [detection(at: SIMD2(2.9, 6.0), redOrBlue: blueShirt)],
+            time: 0.6,
+            homography: homography
+        )
+
+        let player1 = tryUnwrap(occluded.players.first { $0.slot == .player1 })
+        let player2 = tryUnwrap(occluded.players.first { $0.slot == .player2 })
+        XCTAssertTrue(player1.isCoasting, "the hidden Player 1 must coast, not adopt Player 2's body")
+        XCTAssertFalse(player2.isCoasting)
+        XCTAssertEqual(player2.courtPositionM.x, 2.9, accuracy: 0.001)
+    }
+
+    // Both Players leave the frame long enough to lose their tracks, then return in the opposite
+    // order. Seeding by court side alone would hand Player 1's slot to whoever is on the left.
+    func testReseedAfterBothPlayersLeaveRestoresSlotsByAppearance() {
+        var tracker = trackerWithPlayers(left: (1.5, redShirt), right: (5.0, blueShirt))
+        _ = tracker.update(detections: [], time: 0.7, homography: homography)
+        _ = tracker.update(detections: [], time: 1.2, homography: homography)
+        _ = tracker.update(detections: [], time: 1.7, homography: homography)
+        let first = tracker.update(
+            detections: [detection(at: SIMD2(1.5, 6.0), redOrBlue: blueShirt), detection(at: SIMD2(5.0, 6.0), redOrBlue: redShirt)],
+            time: 1.9,
+            homography: homography
+        )
+        let reseeded = tracker.update(
+            detections: [detection(at: SIMD2(1.5, 6.0), redOrBlue: blueShirt), detection(at: SIMD2(5.0, 6.0), redOrBlue: redShirt)],
+            time: 2.1,
+            homography: homography
+        )
+
+        XCTAssertTrue(first.players.isEmpty)
+        XCTAssertEqual(position(of: .player1, in: reseeded).x, 5.0, accuracy: 0.001, "red-shirted P1 returns on the right")
+        XCTAssertEqual(position(of: .player2, in: reseeded).x, 1.5, accuracy: 0.001)
+        XCTAssertFalse(reseeded.diagnostics.identityUncertain, "appearance settled which Player is which")
+    }
+
+    // Appearance only breaks ties. Players well apart that keep moving smoothly keep their slots
+    // even when the signatures claim otherwise.
+    func testUnambiguousPositionBeatsAppearance() {
+        var tracker = trackerWithPlayers(left: (1.5, redShirt), right: (5.0, blueShirt))
+
+        let snapshot = tracker.update(
+            detections: [detection(at: SIMD2(1.6, 6.0), redOrBlue: blueShirt), detection(at: SIMD2(4.9, 6.0), redOrBlue: redShirt)],
+            time: 0.4,
+            homography: homography
+        )
+
+        XCTAssertEqual(position(of: .player1, in: snapshot).x, 1.6, accuracy: 0.001)
+        XCTAssertEqual(position(of: .player2, in: snapshot).x, 4.9, accuracy: 0.001)
+    }
+
+    // Players dressed alike give appearance no weight, so the tracker must do exactly what it does
+    // without signatures, swap included.
+    func testSimilarClothingFallsBackToPositionOnlyBehaviour() {
+        let sameShorts = AppearanceColorSample(red: 0.08, green: 0.08, blue: 0.30)
+        let first = signature(shirt: AppearanceColorSample(red: 0.85, green: 0.12, blue: 0.12), shorts: sameShorts)
+        let second = signature(shirt: AppearanceColorSample(red: 0.85, green: 0.16, blue: 0.12), shorts: sameShorts)
+        XCTAssertLessThan(
+            first.distance(to: second) ?? 1,
+            PlayerAppearanceMemory.Configuration().minimumSeparation,
+            "precondition: these Players dress alike"
+        )
+        var withAppearance = trackerWithPlayersAdjacent(left: first, right: second)
+        var withoutAppearance = trackerWithPlayersAdjacent(left: nil, right: nil)
+
+        for (time, left, right) in [(1.2, 2.7, 3.3), (1.4, 2.0, 4.0), (1.6, 1.9, 4.2)] {
+            let a = withAppearance.update(
+                detections: [detection(at: SIMD2(left, 6.0), redOrBlue: second), detection(at: SIMD2(right, 6.0), redOrBlue: first)],
+                time: time,
+                homography: homography
+            )
+            let b = withoutAppearance.update(
+                detections: [detection(at: SIMD2(left, 6.0), redOrBlue: nil), detection(at: SIMD2(right, 6.0), redOrBlue: nil)],
+                time: time,
+                homography: homography
+            )
+            XCTAssertEqual(a.players, b.players, "tick \(time)")
+            XCTAssertEqual(a.diagnostics, b.diagnostics, "tick \(time)")
+        }
+    }
+
+    // Player 1 left and the lost track expired. Player 1 returns right beside Player 2 while Player 2
+    // is not detected: position alone gives the returning body to Player 2's track.
+    func testReturningPlayerIsNotAdoptedByTheSurvivorsTrack() {
+        var tracker = trackerWithPlayers(left: (1.5, redShirt), right: (5.0, blueShirt))
+        for time in [0.8, 1.2, 1.7] {
+            _ = tracker.update(detections: [detection(at: SIMD2(5.0, 6.0), redOrBlue: blueShirt)], time: time, homography: homography)
+        }
+
+        let returning = tracker.update(
+            detections: [detection(at: SIMD2(4.4, 6.0), redOrBlue: redShirt)],
+            time: 1.9,
+            homography: homography
+        )
+        let settled = tracker.update(
+            detections: [detection(at: SIMD2(4.4, 6.0), redOrBlue: redShirt)],
+            time: 2.1,
+            homography: homography
+        )
+
+        let survivor = tryUnwrap(returning.players.first { $0.slot == .player2 })
+        XCTAssertTrue(survivor.isCoasting, "the blue-shirted Player was not seen, so their track must coast")
+        XCTAssertEqual(survivor.courtPositionM.x, 5.0, accuracy: 0.05)
+        XCTAssertNil(returning.players.first { $0.slot == .player1 }, "re-adoption waits out the debounce")
+        XCTAssertEqual(position(of: .player1, in: settled).x, 4.4, accuracy: 0.001, "the red-shirted Player gets Player 1's slot back")
+        XCTAssertEqual(position(of: .player2, in: settled).x, 5.0, accuracy: 0.05)
+    }
+
+    func testResetForgetsAppearance() {
+        var tracker = trackerWithPlayers(left: (1.5, redShirt), right: (5.0, blueShirt))
+        tracker.reset()
+        _ = tracker.update(
+            detections: [detection(at: SIMD2(1.5, 6.0), redOrBlue: blueShirt), detection(at: SIMD2(5.0, 6.0), redOrBlue: redShirt)],
+            time: 5.0,
+            homography: homography
+        )
+        let seeded = tracker.update(
+            detections: [detection(at: SIMD2(1.5, 6.0), redOrBlue: blueShirt), detection(at: SIMD2(5.0, 6.0), redOrBlue: redShirt)],
+            time: 5.2,
+            homography: homography
+        )
+
+        XCTAssertEqual(position(of: .player1, in: seeded).x, 1.5, accuracy: 0.001, "a new Session seeds by court side")
+        XCTAssertFalse(seeded.diagnostics.identityUncertain)
+    }
+
+    // MARK: Helpers
+
+    private func trackerWithPlayers(
+        left: (x: Double, signature: PlayerAppearanceSignature?),
+        right: (x: Double, signature: PlayerAppearanceSignature?)
+    ) -> CourtPlayerTracker {
+        var tracker = CourtPlayerTracker()
+        for time in [0.0, 0.2, 0.4] {
+            _ = tracker.update(
+                detections: [detection(at: SIMD2(left.x, 6.0), redOrBlue: left.signature), detection(at: SIMD2(right.x, 6.0), redOrBlue: right.signature)],
+                time: time,
+                homography: homography
+            )
+        }
+        return tracker
+    }
+
+    /// Players 0.2 m apart for several ticks: their boxes overlap and neither has any velocity.
+    private func trackerWithPlayersAdjacent(
+        left: PlayerAppearanceSignature?,
+        right: PlayerAppearanceSignature?
+    ) -> CourtPlayerTracker {
+        var tracker = CourtPlayerTracker()
+        // Apart first, so the references are learned from clean ticks, then together.
+        for (time, leftX, rightX) in [(0.0, 2.0, 4.0), (0.2, 2.0, 4.0), (0.4, 2.0, 4.0), (0.6, 2.5, 3.5), (0.8, 2.9, 3.1), (1.0, 2.9, 3.1)] {
+            _ = tracker.update(
+                detections: [detection(at: SIMD2(leftX, 6.0), redOrBlue: left), detection(at: SIMD2(rightX, 6.0), redOrBlue: right)],
+                time: time,
+                homography: homography
+            )
+        }
+        return tracker
+    }
+
+    private func position(of slot: CourtPlayerSlot, in snapshot: CourtTrackingSnapshot) -> SIMD2<Double> {
+        guard let player = snapshot.players.first(where: { $0.slot == slot }) else {
+            XCTFail("Expected \(slot) to be tracked")
+            return .zero
+        }
+        return player.courtPositionM
+    }
+
+    private func signature(shirt: AppearanceColorSample, shorts: AppearanceColorSample) -> PlayerAppearanceSignature {
+        PlayerAppearanceSignature(
+            torsoSamples: Array(repeating: shirt, count: 100),
+            legSamples: Array(repeating: shorts, count: 100),
+            reference: reference
+        )
+    }
+
+    private func detection(at courtMeters: SIMD2<Double>, redOrBlue appearance: PlayerAppearanceSignature?) -> CourtPlayerDetection {
+        let pixel = homography.pixel(forCourtMeters: courtMeters)
+        return CourtPlayerDetection(
+            id: UUID().uuidString,
+            label: "P",
+            pixelRect: CGRect(x: pixel.x - 20, y: pixel.y - 120, width: 40, height: 120),
+            footpoint: pixel,
+            confidence: 0.85,
+            appearance: appearance
+        )
+    }
+
+    private func tryUnwrap<T>(_ value: T?, file: StaticString = #filePath, line: UInt = #line) -> T {
+        guard let value else {
+            XCTFail("Expected value to be present", file: file, line: line)
+            fatalError("Missing test value")
+        }
+        return value
+    }
+}
+
 final class CourtTrackingEngineTests: XCTestCase {
     private let homography = CourtHomography(
         courtToPixel: simd_double3x3(columns: (

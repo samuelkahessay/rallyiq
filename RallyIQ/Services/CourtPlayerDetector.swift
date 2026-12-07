@@ -50,6 +50,9 @@ struct CourtPlayerDetection: Identifiable, Equatable, Sendable {
     var pixelRect: CGRect
     var footpoint: CourtPoint
     var confidence: Double
+    /// Clothing-colour signature sampled from this Player's shirt and upper legs; nil when the
+    /// frame could not be sampled. Lets the tracker tell the Players apart where position is ambiguous.
+    var appearance: PlayerAppearanceSignature?
 }
 
 /// Chooses two player start-positions from raw detections so live capture can auto-seed a
@@ -83,34 +86,41 @@ struct CourtPlayerPose: Equatable, Sendable {
 enum CourtPlayerPoseMapper {
     private static let minimumJointConfidence = 0.15
 
+    /// `appearance` is called once, with the poses that survive the confidence cut in court-left to
+    /// court-right order, and returns one signature per pose (nil where it could not be sampled).
+    /// Pixel access stays with the caller, so this mapping stays pure.
     static func detections(
         from poses: [CourtPlayerPose],
         sourceSize: CGSize,
-        limit: Int = 2
+        limit: Int = 2,
+        appearance: ([CourtPlayerPose]) -> [PlayerAppearanceSignature?] = { _ in [] }
     ) -> [CourtPlayerDetection] {
-        poses.compactMap { detection(from: $0, sourceSize: sourceSize) }
+        let ordered = poses.compactMap { pose in
+            detection(from: pose, sourceSize: sourceSize).map { (pose: pose, detection: $0) }
+        }
             // Keep the `limit` most confident detections first, so a leftmost low-confidence
             // bystander (or someone on the adjacent court seen through the side glass) can't evict a
             // real player — matching PlayerStartSeed.seed.
-            .sorted { $0.confidence > $1.confidence }
+            .sorted { $0.detection.confidence > $1.detection.confidence }
             .prefix(limit)
             // Then order the survivors court-left → court-right for stable P1/P2 labelling.
             .sorted { left, right in
-                if abs(left.footpoint.x - right.footpoint.x) > 0.001 {
-                    return left.footpoint.x < right.footpoint.x
+                if abs(left.detection.footpoint.x - right.detection.footpoint.x) > 0.001 {
+                    return left.detection.footpoint.x < right.detection.footpoint.x
                 }
-                return left.confidence > right.confidence
+                return left.detection.confidence > right.detection.confidence
             }
-            .enumerated()
-            .map { index, detection in
-                CourtPlayerDetection(
-                    id: "pose-\(index)",
-                    label: "P\(index + 1)",
-                    pixelRect: detection.pixelRect,
-                    footpoint: detection.footpoint,
-                    confidence: detection.confidence
-                )
-            }
+        let signatures = ordered.isEmpty ? [] : appearance(ordered.map(\.pose))
+        return ordered.enumerated().map { index, entry in
+            CourtPlayerDetection(
+                id: "pose-\(index)",
+                label: "P\(index + 1)",
+                pixelRect: entry.detection.pixelRect,
+                footpoint: entry.detection.footpoint,
+                confidence: entry.detection.confidence,
+                appearance: index < signatures.count ? signatures[index] : nil
+            )
+        }
     }
 
     private static func detection(from pose: CourtPlayerPose, sourceSize: CGSize) -> CourtPlayerDetection? {
@@ -259,9 +269,19 @@ struct VisionCourtPlayerDetector: CourtPlayerDetecting {
             // A successful modern request is authoritative even when it finds nobody — an empty
             // court is the common case, and re-running the legacy request would double the pose
             // inference cost on every empty tick. Legacy is an error fallback only.
-            return CourtPlayerPoseMapper.detections(from: poses, sourceSize: sourceSize)
+            return Self.detections(from: poses, in: frame, sourceSize: sourceSize)
         } catch {
             return legacyDetect(in: frame, sourceSize: sourceSize)
+        }
+    }
+
+    private static func detections(
+        from poses: [CourtPlayerPose],
+        in frame: CameraFrame,
+        sourceSize: CGSize
+    ) -> [CourtPlayerDetection] {
+        CourtPlayerPoseMapper.detections(from: poses, sourceSize: sourceSize) { survivors in
+            PlayerAppearanceExtractor.signatures(for: survivors, in: frame.pixelBuffer)
         }
     }
 
@@ -281,7 +301,7 @@ struct VisionCourtPlayerDetector: CourtPlayerDetecting {
         do {
             try handler.perform([request])
             let poses = (request.results ?? []).compactMap(Self.legacyPose(from:))
-            return CourtPlayerPoseMapper.detections(from: poses, sourceSize: sourceSize)
+            return Self.detections(from: poses, in: frame, sourceSize: sourceSize)
         } catch {
             return []
         }

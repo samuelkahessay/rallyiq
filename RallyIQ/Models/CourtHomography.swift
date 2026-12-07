@@ -31,33 +31,50 @@ struct CourtHomography: Sendable, Equatable {
         return SIMD2(v.x / v.z, v.y / v.z)
     }
 
-    /// Absolute-geometry sanity for an auto-fitted homography. A genuine floor-plane view maps
-    /// the court rectangle to a *convex* quadrilateral that lies entirely on one side of the horizon
-    /// (a single homogeneous-`w` sign). A homography fitted to non-floor features — behind-glass
-    /// mullion bars, wall corners — tends to "swim up the glass": the court crosses the horizon
-    /// (`w` flips sign between corners) or folds into a non-convex / degenerate quad. Reprojection
-    /// error cannot catch this (a minimal fit reprojects near-zero regardless of what it fitted to),
-    /// so this inspects the projected *shape* of the known court instead.
+    /// Absolute-geometry sanity for an auto-fitted homography. Every landmark must lie in front of
+    /// the camera (one homogeneous-`w` sign), and the part of the court in front of the camera must
+    /// project to a convex, consistently wound shape. A homography fitted to non-floor features —
+    /// behind-glass mullion bars, wall corners — tends to "swim up the glass": landmarks cross the
+    /// horizon or the court folds into a non-convex / degenerate shape. Reprojection error cannot
+    /// catch this (a minimal fit reprojects near-zero regardless of what it fitted to), so this
+    /// inspects the projected *shape* of the known court instead.
+    ///
+    /// Only the part in front of the camera is judged: a wide-lens phone just behind the back wall,
+    /// turned toward a side wall, can have a back corner of the court behind it while every
+    /// landmark is in view, and that court is real.
     func projectsPlausibleCourt() -> Bool {
-        let w = Double(SquashCourtGeometry.courtWidthM)
-        let l = Double(SquashCourtGeometry.courtLengthM)
-        let cornersM = [SIMD2<Double>(0, 0), SIMD2(w, 0), SIMD2(w, l), SIMD2(0, l)]
+        func w(_ m: SIMD2<Double>) -> Double { (courtToPixel * SIMD3<Double>(m.x, m.y, 1)).z }
 
-        var projected: [SIMD2<Double>] = []
-        var horizonSign = 0.0
-        for m in cornersM {
-            let v = courtToPixel * SIMD3<Double>(m.x, m.y, 1)
-            guard abs(v.z) > 1e-9 else { return false }  // corner on the horizon line
-            let sign = v.z > 0 ? 1.0 : -1.0
-            if horizonSign == 0 { horizonSign = sign }
-            else if sign != horizonSign { return false }  // court straddles the horizon
-            projected.append(SIMD2(v.x / v.z, v.y / v.z))
+        let landmarkW = CalibrationLandmark.allCases.compactMap(SquashCourtGeometry.courtMeters(for:))
+            .map { w(SIMD2<Double>(Double($0.x), Double($0.y))) }
+        guard let first = landmarkW.first,
+              landmarkW.allSatisfy({ abs($0) > 1e-9 && ($0 > 0) == (first > 0) }) else {
+            return false  // a landmark on or behind the horizon
         }
+        let front: Double = first > 0 ? 1 : -1
+        let epsilon = 1e-3 * (landmarkW.map(abs).max() ?? 1)
+
+        // Clip the court rectangle to the half-plane in front of the camera.
+        let width = Double(SquashCourtGeometry.courtWidthM)
+        let length = Double(SquashCourtGeometry.courtLengthM)
+        let corners = [SIMD2<Double>(0, 0), SIMD2(width, 0), SIMD2(width, length), SIMD2(0, length)]
+        var visible: [SIMD2<Double>] = []
+        for i in 0..<4 {
+            let a = corners[i], b = corners[(i + 1) % 4]
+            let wa = front * w(a), wb = front * w(b)
+            if wa > epsilon { visible.append(a) }
+            if (wa > epsilon) != (wb > epsilon) { visible.append(a + (epsilon - wa) / (wb - wa) * (b - a)) }
+        }
+        guard visible.count >= 3 else { return false }
 
         // Convex + consistently wound + non-degenerate: every consecutive turn must share a sign.
+        let projected = visible.map { m -> SIMD2<Double> in
+            let v = courtToPixel * SIMD3<Double>(m.x, m.y, 1)
+            return SIMD2(v.x / v.z, v.y / v.z)
+        }
         var windingSign = 0.0
-        for i in 0..<4 {
-            let a = projected[i], b = projected[(i + 1) % 4], c = projected[(i + 2) % 4]
+        for i in projected.indices {
+            let a = projected[i], b = projected[(i + 1) % projected.count], c = projected[(i + 2) % projected.count]
             let cross = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)
             guard abs(cross) > 1e-6 else { return false }  // collinear / collapsed vertex
             let sign = cross > 0 ? 1.0 : -1.0

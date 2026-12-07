@@ -10,9 +10,22 @@ struct CourtLineSegment: Sendable, Equatable {
 enum SquashCourtGeometry {
     static let courtWidthM: Float = 6.40
     static let courtLengthM: Float = 9.75
-    static let shortLineFromFrontM: Float = 5.44
-    static let serviceBoxSideM: Float = 1.60
-    static let serviceLineFromFrontM: Float = shortLineFromFrontM + serviceBoxSideM
+    static let lineWidthM: Float = 0.05
+
+    // World Squash specifies the floor lines by their edges (Specifications for Squash Courts,
+    // 5.05): the short line's rear edge is 4.26 m from the back wall, and each service box has
+    // internal sides of 1.60 m. The landmarks sit on line centres, so the values below are
+    // centre lines. `training/court/fit_court.py` holds the same numbers.
+    static let shortLineRearEdgeFromBackM: Float = 4.26
+    static let serviceBoxInternalSideM: Float = 1.60
+
+    /// Centre of the short line, from the front wall (5.465 m).
+    static let shortLineFromFrontM: Float = courtLengthM - shortLineRearEdgeFromBackM - lineWidthM / 2
+    /// Centre of a service box's inner side line, from its side wall (1.625 m).
+    static let serviceBoxSideM: Float = serviceBoxInternalSideM + lineWidthM / 2
+    /// Centre of the service boxes' rear lines, from the front wall (7.115 m).
+    static let serviceLineFromFrontM: Float =
+        courtLengthM - shortLineRearEdgeFromBackM + serviceBoxInternalSideM + lineWidthM / 2
 
     private static let landmarkCourtPointsM: [CalibrationLandmark: SIMD2<Float>] = [
         .frontLeft: SIMD2<Float>(0, 0),

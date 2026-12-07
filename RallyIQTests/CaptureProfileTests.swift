@@ -128,10 +128,10 @@ final class CaptureProfileTests: XCTestCase {
         )
     }
 
-    func testModelAvailabilityIsFalseWhenAppShipsWithoutCourtWeights() {
-        // The AGPL court model was removed from the app bundle (ADR 0003), so the build must
-        // report auto court detection as unavailable and fall back to manual calibration.
-        XCTAssertFalse(ModelAvailability.probe().courtKeypoints)
+    func testModelAvailabilityMatchesWhatTheDetectorAccepts() {
+        // The court model is optional in a build (scripts/fetch-court-model). Whether or not it is
+        // bundled, the UI must offer automatic Court Lock exactly when the detector will run it.
+        XCTAssertEqual(ModelAvailability.probe().courtKeypoints, VisionCourtKeypointDetector().isAvailable)
     }
 
     // ModelAvailability probes actual loadability, not mere file presence.
