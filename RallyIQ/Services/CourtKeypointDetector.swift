@@ -203,32 +203,38 @@ final class VisionCourtKeypointDetector: CourtKeypointDetecting, @unchecked Send
     }
 
     func detect(in frame: CameraFrame) async throws -> CourtKeypointObservation? {
-        guard let model else { return nil }
-        // Letterbox geometry and the reported normalized space are both computed from the ORIENTED
-        // extent: `CourtCalibrator` de-normalizes against a display-oriented `sourceSize`, so a
-        // .right frame must be measured with its dimensions swapped, not from the raw buffer.
-        let orientedImage = Self.orientedImage(for: frame)
-        let geometry = CourtKeypointLetterboxGeometry(
-            sourceSize: orientedImage.extent.size,
-            modelInputSize: modelInputSize
-        )
-        guard let inputBuffer = makeLetterboxedPixelBuffer(from: orientedImage, geometry: geometry) else {
-            return nil
-        }
+        guard let model, let input = modelInput(for: frame) else { return nil }
 
         let request = VNCoreMLRequest(model: model)
         request.imageCropAndScaleOption = .scaleFill
 
         // The input buffer is already display-oriented and letterboxed, so the handler sees .up.
-        let handler = VNImageRequestHandler(cvPixelBuffer: inputBuffer, orientation: .up)
+        let handler = VNImageRequestHandler(cvPixelBuffer: input.pixelBuffer, orientation: .up)
         try handler.perform([request])
 
         return Self.decode(
             request.results,
             minimumConfidence: minimumKeypointConfidence,
             modelInputSize: modelInputSize,
-            letterboxGeometry: geometry
+            letterboxGeometry: input.geometry
         )
+    }
+
+    /// The letterboxed square image the model reads for `frame`, and the geometry that maps model
+    /// pixels back to the frame. Letterbox geometry and the reported normalized space are both
+    /// computed from the ORIENTED extent: `CourtCalibrator` de-normalizes against a
+    /// display-oriented `sourceSize`, so a .right frame must be measured with its dimensions
+    /// swapped, not from the raw buffer.
+    func modelInput(for frame: CameraFrame) -> (pixelBuffer: CVPixelBuffer, geometry: CourtKeypointLetterboxGeometry)? {
+        let orientedImage = Self.orientedImage(for: frame)
+        let geometry = CourtKeypointLetterboxGeometry(
+            sourceSize: orientedImage.extent.size,
+            modelInputSize: modelInputSize
+        )
+        guard let pixelBuffer = makeLetterboxedPixelBuffer(from: orientedImage, geometry: geometry) else {
+            return nil
+        }
+        return (pixelBuffer, geometry)
     }
 
     /// Decodes the `heatmaps` output of a Vision request into court keypoints.
