@@ -62,14 +62,15 @@ def read_pose_label(path, width, height):
     return out
 
 
-def reframe(rng, img, landmarks):
+def reframe(rng, img, landmarks, crop_min=0.8):
     """Crop a stored frame at random, so each one is seen with many framings.
 
     A crop is a change of camera framing, so cropped labels are still an exact court projection.
+    `crop_min` is the smallest crop, as a share of each side.
     """
     width, height = img.size
     if rng.random() < 0.7:
-        cw, ch = int(width * rng.uniform(0.8, 1.0)), int(height * rng.uniform(0.8, 1.0))
+        cw, ch = int(width * rng.uniform(crop_min, 1.0)), int(height * rng.uniform(crop_min, 1.0))
         x0, y0 = int(rng.integers(0, width - cw + 1)), int(rng.integers(0, height - ch + 1))
         img = img.crop((x0, y0, x0 + cw, y0 + ch))
         landmarks = {n: None if v is None else [v[0] - x0, v[1] - y0] for n, v in landmarks.items()}
@@ -126,7 +127,9 @@ def sample_to_bytes(img, landmarks_px):
 class CourtFrames(IterableDataset):
     """Endless stream of training frames.
 
-    With `datasets` (a list of `(directory, weight)`), frames are drawn from disk and reframed.
+    With `datasets` (a list of `(directory, weight, negative)`), frames are drawn from disk and
+    reframed. A negative dataset is a directory of images with no court in them; every landmark
+    is absent, which teaches the network not to find a court in a wall or a corridor.
     Frames leave here as bytes; the training loop relights them and builds the targets on the
     training device, which keeps the CPU free for decoding.
     Without, synthetic frames are rendered on the fly, which needs no dataset but is slower.
@@ -136,18 +139,23 @@ class CourtFrames(IterableDataset):
     # after this many frames.
     RELIST_EVERY = 20000
 
-    def __init__(self, seed, datasets=()):
+    def __init__(self, seed, datasets=(), crop_min=0.8):
         self.seed = seed
-        self.roots = [Path(root) for root, _ in datasets]
-        self.weights = [weight for _, weight in datasets]
+        self.crop_min = crop_min
+        self.roots = [Path(root) for root, _, _ in datasets]
+        self.weights = [weight for _, weight, _ in datasets]
+        self.negative = [negative for _, _, negative in datasets]
         self.pools = self._list_pools()
         for root, pool in zip(self.roots, self.pools):
             if not pool:
-                raise SystemExit(f"no labeled frames in {root}/images/train")
+                raise SystemExit(f"no frames in {root}")
 
     def _list_pools(self):
         pools = []
-        for root in self.roots:
+        for root, negative in zip(self.roots, self.negative):
+            if negative:
+                pools.append([(image, None) for image in sorted(root.rglob("*.jpg"))])
+                continue
             labels = {p.stem for p in (root / "labels" / "train").glob("*.txt")}
             pools.append([(image, root / "labels" / "train" / (image.stem + ".txt"))
                           for image in sorted((root / "images" / "train").glob("*.jpg"))
@@ -169,7 +177,8 @@ class CourtFrames(IterableDataset):
                 pool = self.pools[int(rng.choice(len(self.pools), p=pool_weights))]
                 image_path, label_path = pool[int(rng.integers(len(pool)))]
                 img = Image.open(image_path).convert("RGB")
-                img, landmarks = reframe(rng, img, read_pose_label(label_path, *img.size))
+                labels = read_pose_label(label_path, *img.size) if label_path else dict.fromkeys(fit_court.ORDER)
+                img, landmarks = reframe(rng, img, labels, self.crop_min)
             else:
                 width, height = shapes[int(rng.choice(len(shapes), p=shape_weights))]
                 img, landmarks = synth_court.render_sample(rng, width, height)
@@ -240,6 +249,9 @@ def main():
     ap.add_argument("--sigma", type=float, default=court_net.SIGMA, help="target Gaussian radius, in heatmap cells")
     ap.add_argument("--data", action="append", default=[], metavar="DIR[=WEIGHT]",
                     help="dataset to draw frames from (repeatable); WEIGHT is its share, default 1")
+    ap.add_argument("--negatives", action="append", default=[], metavar="DIR[=WEIGHT]",
+                    help="directory of images with no court in them (repeatable)")
+    ap.add_argument("--crop-min", type=float, default=0.8, help="smallest random crop of a stored frame, per side")
     ap.add_argument("--resume", help="checkpoint to start from")
     ap.add_argument("--val-every", type=int, default=1000)
     default_device = "cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu"
@@ -261,11 +273,12 @@ def main():
     print(f"parameters: {sum(p.numel() for p in model.parameters()) / 1e6:.2f}M  device: {device}")
 
     datasets = []
-    for spec in args.data:
-        root, _, weight = spec.partition("=")
-        datasets.append((root, float(weight) if weight else 1.0))
+    for specs, negative in ((args.data, False), (args.negatives, True)):
+        for spec in specs:
+            root, _, weight = spec.partition("=")
+            datasets.append((root, float(weight) if weight else 1.0, negative))
     loader = DataLoader(
-        CourtFrames(args.seed, datasets),
+        CourtFrames(args.seed, datasets, args.crop_min),
         batch_size=args.batch, num_workers=args.workers, persistent_workers=args.workers > 0,
         pin_memory=fast,
     )
