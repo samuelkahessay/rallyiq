@@ -22,16 +22,15 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 import fit_court  # noqa: E402
+import synth_scene  # noqa: E402
 from bootstrap_from_calibrations import label_line  # noqa: E402  (frozen order + bbox + visibility)
 
 # Frozen court model (imported to prevent drift from the on-device contract).
 ORDER = list(fit_court.ORDER)
 LANDMARKS_M = dict(fit_court.LANDMARKS_M)
-FLOOR_LINES_M = list(fit_court.COURT_LINES_M)  # floor line segments in metres
 
-# Squash singles-court dimensions (metres) for wall rendering.
-W_M, L_M = 6.40, 9.75
-FRONT_WALL_H, BACK_WALL_H = 4.57, 2.13
+# Squash singles-court floor size (metres), for placing cameras.
+W_M, L_M = synth_scene.W_M, synth_scene.L_M
 
 
 def intrinsics(width, height, vfov_deg=62.0):
@@ -70,22 +69,29 @@ def project_points(pts3d, K, R, t):
     return pts2d, depth
 
 
-def _sample_camera(rng):
-    """Sample a camera across framing regimes, biased toward the ones v1 FAILS on
-    (oblique / low / through-side-glass), which is the whole reason this generator exists."""
-    regime = rng.choice(["behind", "behind_high", "oblique", "low", "side"],
-                        p=[0.26, 0.20, 0.26, 0.14, 0.14])
+# How often each camera placement is drawn. The app supports one Court View, behind the back
+# wall looking at the front wall, so most frames come from there. The side view is kept rare.
+CAMERA_REGIMES = {"behind": 0.40, "behind_high": 0.25, "oblique": 0.18, "low": 0.12, "side": 0.05}
+
+
+def _sample_camera(rng, regimes=None):
+    """Sample a camera position and the point it looks at, in court metres. `regimes` maps a
+    placement name to its weight; the default is `CAMERA_REGIMES`."""
+    regimes = regimes or CAMERA_REGIMES
+    names = list(regimes)
+    total = sum(regimes.values())
+    regime = rng.choice(names, p=[regimes[n] / total for n in names])
     cx = 3.20
     if regime in ("behind", "behind_high"):
-        z = rng.uniform(1.5, 2.4) if regime == "behind" else rng.uniform(2.6, 3.7)
-        eye = [cx + rng.uniform(-1.3, 1.3), L_M + rng.uniform(0.2, 2.8), z]
-        target = [cx + rng.uniform(-0.8, 0.8), rng.uniform(3.0, 6.5), 0.0]
+        z = rng.uniform(0.9, 2.4) if regime == "behind" else rng.uniform(2.4, 4.5)
+        eye = [cx + rng.uniform(-2.6, 2.6), L_M + rng.uniform(0.15, 3.5), z]
+        target = [cx + rng.uniform(-1.0, 1.0), rng.uniform(1.5, 6.5), rng.uniform(0.0, 1.2)]
     elif regime == "oblique":  # off toward a back corner, steep tilt through the glass
         s = rng.choice([-1.0, 1.0])
         eye = [cx + s * rng.uniform(1.8, 3.8), L_M + rng.uniform(0.1, 2.2), rng.uniform(1.3, 2.9)]
         target = [cx - s * rng.uniform(0.0, 1.6), rng.uniform(2.5, 6.0), 0.0]
     elif regime == "low":  # camera near the floor behind the glass
-        eye = [cx + rng.uniform(-1.5, 1.5), L_M + rng.uniform(0.2, 2.2), rng.uniform(0.5, 1.2)]
+        eye = [cx + rng.uniform(-1.5, 1.5), L_M + rng.uniform(0.2, 2.2), rng.uniform(0.3, 1.0)]
         target = [cx + rng.uniform(-1.0, 1.0), rng.uniform(3.5, 7.5), rng.uniform(0.0, 1.1)]
     else:  # side: through a side glass wall
         s = rng.choice([-1.0, 1.0])
@@ -94,36 +100,32 @@ def _sample_camera(rng):
     return np.array(eye, float), np.array(target, float)
 
 
-CEIL_H = 5.5  # nominal ceiling height for the drawn plane
+def _roll(R, t, degrees):
+    """Rotate the camera about its optical axis: a phone is rarely level."""
+    c, s = np.cos(np.radians(degrees)), np.sin(np.radians(degrees))
+    spin = np.array([[c, -s, 0.0], [s, c, 0.0], [0.0, 0.0, 1.0]])
+    return spin @ R, spin @ t
 
-# Filled planes (painter's-sorted at render time): floor, front/side walls, ceiling.
-_PLANES = [
-    ("floor", [(0, 0, 0), (W_M, 0, 0), (W_M, L_M, 0), (0, L_M, 0)]),
-    ("front", [(0, 0, 0), (W_M, 0, 0), (W_M, 0, FRONT_WALL_H), (0, 0, FRONT_WALL_H)]),
-    ("left",  [(0, 0, 0), (0, L_M, 0), (0, L_M, BACK_WALL_H), (0, 0, FRONT_WALL_H)]),
-    ("right", [(W_M, 0, 0), (W_M, L_M, 0), (W_M, L_M, BACK_WALL_H), (W_M, 0, FRONT_WALL_H)]),
-    ("ceil",  [(0, 0, CEIL_H), (W_M, 0, CEIL_H), (W_M, L_M, CEIL_H), (0, L_M, CEIL_H)]),
-]
 
-# Red court lines that live on the walls (z>0), for realism.
-WALL_LINES_M = [
-    [(0, 0, FRONT_WALL_H), (W_M, 0, FRONT_WALL_H)],   # front-wall out line
-    [(0, 0, 1.78), (W_M, 0, 1.78)],                   # front-wall service line
-    [(0, 0, 0.48), (W_M, 0, 0.48)],                   # tin (top of board)
-    [(0, 0, FRONT_WALL_H), (0, L_M, BACK_WALL_H)],    # left out line (slopes down to back)
-    [(W_M, 0, FRONT_WALL_H), (W_M, L_M, BACK_WALL_H)],# right out line
-    [(0, L_M, BACK_WALL_H), (W_M, L_M, BACK_WALL_H)], # back-wall top
-]
+def _sample_vfov(rng, width, height):
+    """Vertical field of view for a phone's main or ultra-wide lens, or an action camera."""
+    if width >= height:
+        low, high = [(36, 48), (48, 70), (70, 92)][int(rng.choice(3, p=[0.45, 0.20, 0.35]))]
+    else:
+        low, high = [(58, 76), (76, 104)][int(rng.choice(2, p=[0.6, 0.4]))]
+    return float(rng.uniform(low, high))
+
 
 # --- Domain-randomization palettes --------------------------------------------------------
 # Real courts are not one look. Line paint is traditional faded red, but modern glass-back courts
-# also use white or (occasionally) yellow markings; floors range from pale to dark wood, high-gloss
-# sealed timber, and painted sport-court coatings. Randomizing across these stops the net from
+# also use white, yellow or blue markings; floors range from pale to dark wood, high-gloss sealed
+# timber, and painted sport-court coatings. Randomizing across these stops the net from
 # keying on "red line on tan wood" and is the appearance half of closing the generalization gap.
 LINE_PALETTES = {
     "red":    (190, 60, 55),    # traditional faded court red
     "white":  (238, 238, 235),  # modern white markings
     "yellow": (225, 205, 70),   # yellow markings (some show/glass courts)
+    "blue":   (45, 80, 170),    # blue markings (some club courts)
 }
 
 FLOOR_PALETTES = {
@@ -137,17 +139,19 @@ FLOOR_PALETTES = {
 }
 
 # Named court styles = one (line colour, floor coating) combination each, chosen for realistic
-# contrast. IDs are the unit of the per-court held-out eval hook: hold a style out of training
-# (`exclude`) and generate the eval set from only that style (`include`) to measure generalization
-# to a court appearance the model never trained on.
+# contrast. `weight` is how often the style is drawn: most club courts are red lines on wood.
+# IDs are the unit of the per-court held-out eval hook: hold a style out of training (`exclude`)
+# and generate the eval set from only that style (`include`) to measure generalization to a court
+# appearance the model never trained on.
 COURT_STYLES = [
-    {"id": "classic_red_maple",  "line": "red",    "floor": "maple"},
-    {"id": "red_aged_wood",      "line": "red",    "floor": "aged_wood"},
-    {"id": "red_dark_wood",      "line": "red",    "floor": "dark_wood"},
-    {"id": "white_gloss",        "line": "white",  "floor": "gloss_seal"},
-    {"id": "white_sport_blue",   "line": "white",  "floor": "sport_blue"},
-    {"id": "yellow_sport_green", "line": "yellow", "floor": "sport_green"},
-    {"id": "yellow_sport_grey",  "line": "yellow", "floor": "sport_grey"},
+    {"id": "classic_red_maple",  "line": "red",    "floor": "maple",       "weight": 0.34},
+    {"id": "red_aged_wood",      "line": "red",    "floor": "aged_wood",   "weight": 0.24},
+    {"id": "red_dark_wood",      "line": "red",    "floor": "dark_wood",   "weight": 0.12},
+    {"id": "white_gloss",        "line": "white",  "floor": "gloss_seal",  "weight": 0.09},
+    {"id": "white_sport_blue",   "line": "white",  "floor": "sport_blue",  "weight": 0.09},
+    {"id": "yellow_sport_green", "line": "yellow", "floor": "sport_green", "weight": 0.06},
+    {"id": "yellow_sport_grey",  "line": "yellow", "floor": "sport_grey",  "weight": 0.06},
+    {"id": "blue_maple",         "line": "blue",   "floor": "maple",       "weight": 0.06},
 ]
 
 COURT_STYLES_BY_ID = {c["id"]: c for c in COURT_STYLES}
@@ -167,60 +171,8 @@ def sample_style(rng, include=None, exclude=None):
         pool = [c for c in pool if c["id"] not in exc]
     if not pool:
         raise ValueError("no court styles remain after include/exclude filter")
-    return pool[int(rng.integers(0, len(pool)))]
-
-
-_NEAR = 0.05  # metres in front of the camera to clip against
-
-
-def _to_cam(pts3d, R, t):
-    return (R @ np.asarray(pts3d, float).reshape(-1, 3).T + t.reshape(3, 1)).T
-
-
-def _proj_cam(pts_cam, K):
-    z = np.where(np.abs(pts_cam[:, 2]) < 1e-9, 1e-9, pts_cam[:, 2])
-    img = (K @ pts_cam.T).T
-    return img[:, :2] / z.reshape(-1, 1)
-
-
-def _clip_poly_near(poly_cam):
-    """Sutherland–Hodgman clip a camera-space polygon against z >= _NEAR."""
-    out = []
-    n = len(poly_cam)
-    for i in range(n):
-        a, b = poly_cam[i], poly_cam[(i + 1) % n]
-        a_in, b_in = a[2] >= _NEAR, b[2] >= _NEAR
-        if a_in:
-            out.append(a)
-        if a_in != b_in:
-            s = (_NEAR - a[2]) / (b[2] - a[2])
-            out.append(a + s * (b - a))
-    return np.array(out) if len(out) >= 3 else None
-
-
-def _clip_seg_near(a, b):
-    if a[2] < _NEAR and b[2] < _NEAR:
-        return None
-    if a[2] < _NEAR:
-        a = a + (_NEAR - a[2]) / (b[2] - a[2]) * (b - a)
-    elif b[2] < _NEAR:
-        b = b + (_NEAR - b[2]) / (a[2] - b[2]) * (a - b)
-    return np.array([a, b])
-
-
-def _fill_plane(d, corners3d, R, t, K, color):
-    clipped = _clip_poly_near(_to_cam(corners3d, R, t))
-    if clipped is None:
-        return
-    d.polygon([tuple(p) for p in _proj_cam(clipped, K)], fill=color)
-
-
-def _seg(d, a, b, R, t, K, color, w):
-    clipped = _clip_seg_near(*_to_cam([a, b], R, t))
-    if clipped is None:
-        return
-    p = _proj_cam(clipped, K)
-    d.line([p[0, 0], p[0, 1], p[1, 0], p[1, 1]], fill=color, width=w)
+    weights = np.array([c["weight"] for c in pool])
+    return pool[int(rng.choice(len(pool), p=weights / weights.sum()))]
 
 
 def _tint(rng, base, spread=12):
@@ -236,7 +188,7 @@ def _domain_randomize(img, rng):
     if rng.random() < 0.6:
         img = img.filter(ImageFilter.GaussianBlur(rng.uniform(0.3, 1.8)))
     arr = np.asarray(img).astype(np.float32)
-    arr += rng.normal(0, rng.uniform(2, 10), arr.shape)          # sensor noise
+    arr += rng.standard_normal(arr.shape, dtype=np.float32) * np.float32(rng.uniform(2, 10))  # sensor noise
     img = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8))
     if rng.random() < 0.5:                                        # jpeg recompress
         buf = io.BytesIO(); img.save(buf, "JPEG", quality=int(rng.integers(45, 92)))
@@ -245,66 +197,18 @@ def _domain_randomize(img, rng):
 
 
 def _draw(rng, width, height, K, R, t, style=None):
-    """Render a stylized-but-structurally-correct squash court: filled planes (painter's order),
-    court lines on floor + walls, optional player occluders + glass haze, then DR. `style` selects
-    the line colour + floor coating (see COURT_STYLES); random if None."""
-    from PIL import Image, ImageDraw
+    """Render one court scene, then apply sensor effects. `style` selects the line colour and
+    floor coating (see COURT_STYLES); random if None."""
     if style is None:
         style = sample_style(rng)
-    floor_base = FLOOR_PALETTES[style["floor"]]
-    line_base = LINE_PALETTES[style["line"]]
-    base = {
-        "floor": _tint(rng, floor_base, 18),         # wood / sealed / painted sport coating
-        "front": _tint(rng, (232, 232, 230), 10),   # white plaster
-        "left":  _tint(rng, (226, 226, 226), 10),
-        "right": _tint(rng, (226, 226, 226), 10),
-        "ceil":  _tint(rng, (208, 210, 214), 12),   # grey ceiling
-    }
-    line_col = _tint(rng, line_base, 22)             # court line paint (red / white / yellow)
-    img = Image.new("RGB", (width, height), base["ceil"])
-    d = ImageDraw.Draw(img, "RGBA")
-
-    # painter's algorithm: fill planes far -> near
-    order = sorted(_PLANES, key=lambda pc: -np.mean(_to_cam(pc[1], R, t)[:, 2]))
-    for name, corners in order:
-        _fill_plane(d, corners, R, t, K, base[name])
-
-    lw = max(2, int(round(width / 300)))
-    for a, b in FLOOR_LINES_M:
-        _seg(d, (a[0], a[1], 0.0), (b[0], b[1], 0.0), R, t, K, line_col, lw)
-    for a, b in WALL_LINES_M:
-        _seg(d, a, b, R, t, K, line_col, lw)
-
-    # 0–2 player occluders standing on the floor (narrow torso capsule + head, not blobs)
-    for _ in range(int(rng.integers(0, 3))):
-        px, py = rng.uniform(0.4, W_M - 0.4), rng.uniform(1.5, L_M - 0.5)
-        feet = _to_cam([(px, py, 0.0)], R, t)[0]
-        head = _to_cam([(px, py, rng.uniform(1.55, 1.9))], R, t)[0]
-        if feet[2] <= _NEAR or head[2] <= _NEAR:
-            continue
-        f = _proj_cam(feet[None], K)[0]; h = _proj_cam(head[None], K)[0]
-        ph = abs(f[1] - h[1])
-        if ph < 12 or ph > height * 1.6:   # skip degenerate / frame-filling
-            continue
-        bw = ph * rng.uniform(0.10, 0.16)          # half torso width
-        shirt = tuple(int(c) for c in rng.integers(25, 130, 3))
-        skin = tuple(int(c) for c in rng.integers(70, 160, 3))
-        a = int(rng.integers(190, 245))
-        neck = h[1] + ph * 0.16
-        d.rounded_rectangle([h[0] - bw, neck, h[0] + bw, f[1]], radius=bw * 0.7, fill=shirt + (a,))
-        hr = bw * 0.9
-        d.ellipse([h[0] - hr, h[1], h[0] + hr, h[1] + 2 * hr], fill=skin + (a,))
-
-    # glass haze / reflection streaks (through-the-glass look)
-    if rng.random() < 0.7:
-        haze = int(rng.integers(8, 40))
-        d.rectangle([0, 0, width, height], fill=(255, 255, 255, haze))
-        for _ in range(int(rng.integers(0, 3))):
-            x0 = rng.integers(0, width)
-            d.line([x0, 0, x0 + rng.integers(-60, 60), height],
-                   fill=(255, 255, 255, int(rng.integers(30, 90))), width=int(rng.integers(4, 18)))
-
-    return _domain_randomize(img, rng)
+    scene = synth_scene.draw_scene(
+        rng, width, height, K, R, t,
+        eye=-R.T @ t,
+        floor_rgb=_tint(rng, FLOOR_PALETTES[style["floor"]], 18),
+        line_rgb=_tint(rng, LINE_PALETTES[style["line"]], 22),
+        wood=style["floor"] in synth_scene.WOOD_FLOORS,
+    )
+    return _domain_randomize(scene, rng)
 
 
 def _project_landmarks(K, R, t, width):
@@ -325,7 +229,7 @@ def _usable(landmarks, width, height, need=4, margin=0.10):
     return n >= need
 
 
-def render_sample(rng, width=1080, height=1920, vfov_deg=None, style=None):
+def render_sample(rng, width=1080, height=1920, vfov_deg=None, style=None, regimes=None):
     """Return (PIL image, {landmark: [x,y] or None}) for one randomized camera. Resamples until
     the frame is trainable (>=4 landmarks in frame), so we get hard-but-labelable framings.
     `style` (a COURT_STYLES entry) fixes the line colour + floor coating; random if None."""
@@ -333,10 +237,10 @@ def render_sample(rng, width=1080, height=1920, vfov_deg=None, style=None):
     K = R = t = None
     landmarks_px = {}
     for _ in range(40):
-        vf = float(vfov_deg) if vfov_deg else float(rng.uniform(52, 74))
+        vf = float(vfov_deg) if vfov_deg else _sample_vfov(rng, width, height)
         K = intrinsics(width, height, vf)
-        eye, target = _sample_camera(rng)
-        R, t = look_at_extrinsics(eye, target)
+        eye, target = _sample_camera(rng, regimes)
+        R, t = _roll(*look_at_extrinsics(eye, target), rng.normal(0, 2.5))
         landmarks_px = _project_landmarks(K, R, t, width)
         if _usable(landmarks_px, width, height):
             break
@@ -357,7 +261,7 @@ def _label_for(landmarks_px, width, height, margin=0.03):
 
 
 def generate(n, out_dir, width=1080, height=1920, seed=0, min_kp=4,
-             split="train", include_courts=None, exclude_courts=None):
+             split="train", include_courts=None, exclude_courts=None, regimes=None):
     """Write n synthetic frames + YOLO-pose labels to <out_dir>/images/<split> and labels/<split>.
 
     Per-court held-out eval hook: pass `exclude_courts=[id,...]` when generating the training split
@@ -371,7 +275,7 @@ def generate(n, out_dir, width=1080, height=1920, seed=0, min_kp=4,
     written = 0
     while written < n:
         style = sample_style(rng, include=include_courts, exclude=exclude_courts)
-        img, lm = render_sample(rng, width, height, style=style)
+        img, lm = render_sample(rng, width, height, style=style, regimes=regimes)
         text, n_vis = _label_for(lm, width, height)
         if text is None or n_vis < min_kp:
             continue
@@ -395,6 +299,8 @@ if __name__ == "__main__":
                     help="comma-separated court style ids to EXCLUDE from this split (per-court holdout)")
     ap.add_argument("--only-court", default="",
                     help="comma-separated court style ids to INCLUDE (build a held-out eval split)")
+    ap.add_argument("--regimes", default="",
+                    help="camera placement weights, e.g. behind=0.5,behind_high=0.3,low=0.2 (default: all placements)")
     ap.add_argument("--list-courts", action="store_true", help="print available court style ids and exit")
     args = ap.parse_args()
     if args.list_courts:
@@ -405,6 +311,9 @@ if __name__ == "__main__":
         ap.error("--out is required unless --list-courts")
     include = [s.strip() for s in args.only_court.split(",") if s.strip()] or None
     exclude = [s.strip() for s in args.holdout.split(",") if s.strip()] or None
+    regimes = {k: float(v) for k, v in (item.split("=") for item in args.regimes.split(",") if item)} or None
+    if regimes and set(regimes) - set(CAMERA_REGIMES):
+        ap.error(f"unknown camera placement: {sorted(set(regimes) - set(CAMERA_REGIMES))}")
     count = generate(args.n, args.out, args.width, args.height, args.seed,
-                     split=args.split, include_courts=include, exclude_courts=exclude)
+                     split=args.split, include_courts=include, exclude_courts=exclude, regimes=regimes)
     print(f"wrote {count} synthetic frames + labels -> {args.out} (split={args.split})")
