@@ -20,17 +20,23 @@ import sys
 import numpy as np
 from PIL import Image, ImageDraw
 
-# Court model in meters (SquashCourtGeometry). FROZEN landmark order.
+# Court model in metres (SquashCourtGeometry). FROZEN landmark order.
+# Landmarks sit on line CENTRES. World Squash specifies the lines by their edges (Specifications
+# for Squash Courts, 5.05): the short line's rear edge is 4.26 m from the back wall, each service
+# box has internal sides of 1.60 m, and lines are 50 mm wide.
+W_M, L_M, LINE_M = 6.40, 9.75, 0.05
+SHORT_Y = L_M - 4.26 - LINE_M / 2          # centre of the short line: 5.465
+BOX = 1.60 + LINE_M / 2                     # centre of a box's inner side line, from its wall: 1.625
+SVC_Y = L_M - 4.26 + 1.60 + LINE_M / 2     # centre of the boxes' rear lines: 7.115
 LANDMARKS_M = {
-    "front_left": (0.0, 0.0), "front_right": (6.40, 0.0),
-    "short_left_wall": (0.0, 5.44), "short_left_outer": (1.60, 5.44), "t_point": (3.20, 5.44),
-    "short_right_outer": (4.80, 5.44), "short_right_wall": (6.40, 5.44),
-    "service_left_rear": (1.60, 7.04), "service_center_rear": (3.20, 7.04), "service_right_rear": (4.80, 7.04),
+    "front_left": (0.0, 0.0), "front_right": (W_M, 0.0),
+    "short_left_wall": (0.0, SHORT_Y), "short_left_outer": (BOX, SHORT_Y), "t_point": (W_M / 2, SHORT_Y),
+    "short_right_outer": (W_M - BOX, SHORT_Y), "short_right_wall": (W_M, SHORT_Y),
+    "service_left_rear": (BOX, SVC_Y), "service_center_rear": (W_M / 2, SVC_Y), "service_right_rear": (W_M - BOX, SVC_Y),
 }
 ORDER = ["front_left", "front_right", "short_left_wall", "short_left_outer", "t_point",
          "short_right_outer", "short_right_wall", "service_left_rear", "service_center_rear", "service_right_rear"]
 MAX_REPROJ_PX = 80.0
-W_M, L_M, SHORT_Y, SVC_Y, BOX = 6.40, 9.75, 5.44, 7.04, 1.60
 # Court line segments in meters (front, sides, short, half-court, service boxes) for the overlay.
 COURT_LINES_M = [
     ((0, 0), (W_M, 0)), ((0, L_M), (W_M, L_M)), ((0, 0), (0, L_M)), ((W_M, 0), (W_M, L_M)),

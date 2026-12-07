@@ -16,14 +16,14 @@ final class SquashCourtGeometryTests: XCTestCase {
         XCTAssertEqual(landmarks.count, CalibrationLandmark.allCases.count)
         assertVector(try XCTUnwrap(landmarks[.frontLeft]), equals: SIMD3<Float>(-3.20, 0, 0))
         assertVector(try XCTUnwrap(landmarks[.frontRight]), equals: SIMD3<Float>(3.20, 0, 0))
-        assertVector(try XCTUnwrap(landmarks[.shortLeftWall]), equals: SIMD3<Float>(-3.20, 0, -5.44))
-        assertVector(try XCTUnwrap(landmarks[.shortLeftOuter]), equals: SIMD3<Float>(-1.60, 0, -5.44))
-        assertVector(try XCTUnwrap(landmarks[.tPoint]), equals: SIMD3<Float>(0, 0, -5.44))
-        assertVector(try XCTUnwrap(landmarks[.shortRightOuter]), equals: SIMD3<Float>(1.60, 0, -5.44))
-        assertVector(try XCTUnwrap(landmarks[.shortRightWall]), equals: SIMD3<Float>(3.20, 0, -5.44))
-        assertVector(try XCTUnwrap(landmarks[.serviceLeftRear]), equals: SIMD3<Float>(-1.60, 0, -7.04))
-        assertVector(try XCTUnwrap(landmarks[.serviceCenterRear]), equals: SIMD3<Float>(0, 0, -7.04))
-        assertVector(try XCTUnwrap(landmarks[.serviceRightRear]), equals: SIMD3<Float>(1.60, 0, -7.04))
+        assertVector(try XCTUnwrap(landmarks[.shortLeftWall]), equals: SIMD3<Float>(-3.20, 0, -5.465))
+        assertVector(try XCTUnwrap(landmarks[.shortLeftOuter]), equals: SIMD3<Float>(-1.575, 0, -5.465))
+        assertVector(try XCTUnwrap(landmarks[.tPoint]), equals: SIMD3<Float>(0, 0, -5.465))
+        assertVector(try XCTUnwrap(landmarks[.shortRightOuter]), equals: SIMD3<Float>(1.575, 0, -5.465))
+        assertVector(try XCTUnwrap(landmarks[.shortRightWall]), equals: SIMD3<Float>(3.20, 0, -5.465))
+        assertVector(try XCTUnwrap(landmarks[.serviceLeftRear]), equals: SIMD3<Float>(-1.575, 0, -7.115))
+        assertVector(try XCTUnwrap(landmarks[.serviceCenterRear]), equals: SIMD3<Float>(0, 0, -7.115))
+        assertVector(try XCTUnwrap(landmarks[.serviceRightRear]), equals: SIMD3<Float>(1.575, 0, -7.115))
     }
 
     func testCornerSeparationErrorUsesPythonCourtWidth() {
