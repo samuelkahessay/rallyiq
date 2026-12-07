@@ -1,0 +1,96 @@
+"""Tests for the court keypoint network's heatmap contract.
+
+The contract is shared with the app: `RallyIQ/Services/CourtKeypointDetector.swift` decodes the
+heatmaps with the same arithmetic as `court_net.decode_heatmaps`, and its unit tests pin the same
+reference vectors as `test_decode_matches_the_reference_vectors_pinned_in_the_app`.
+"""
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+
+import court_net  # noqa: E402
+import fit_court  # noqa: E402
+
+
+def test_one_heatmap_channel_per_landmark_in_the_frozen_order():
+    assert court_net.NUM_LANDMARKS == len(fit_court.ORDER) == 10
+    assert court_net.INPUT_SIZE % court_net.STRIDE == 0
+
+
+def test_letterbox_roundtrips_source_pixels():
+    for width, height in [(1920, 1080), (1080, 1920), (640, 480)]:
+        point = (0.3 * width, 0.8 * height)
+        model_xy = court_net.to_model_xy(point, width, height)
+        assert all(0 <= v <= court_net.INPUT_SIZE for v in model_xy)
+        back = court_net.to_source_xy(model_xy, width, height)
+        assert back == pytest.approx(point, abs=1e-6)
+
+
+def test_letterbox_centres_a_landscape_frame_vertically():
+    scale, pad_x, pad_y = court_net.letterbox_geometry(1920, 1080)
+    assert scale == pytest.approx(0.25)
+    assert pad_x == pytest.approx(0.0)
+    assert pad_y == pytest.approx((480 - 270) / 2)
+
+
+def test_encode_then_decode_recovers_subpixel_positions():
+    points = [(100.3, 200.7), (250.0, 250.0), (17.9, 461.2)]
+    decoded = court_net.decode_heatmaps(court_net.encode_heatmaps(points))
+    for (x, y), (dx, dy, confidence) in zip(points, decoded):
+        assert (dx, dy) == pytest.approx((x, y), abs=0.05)
+        assert confidence > 0.9
+
+
+def test_absent_landmark_encodes_to_an_empty_channel():
+    heatmaps = court_net.encode_heatmaps([None, (100.0, 100.0)])
+    assert heatmaps[0].max() == 0.0
+    assert court_net.decode_heatmaps(heatmaps)[0][2] == 0.0
+
+
+def test_decode_matches_the_reference_vectors_pinned_in_the_app():
+    heatmaps = np.zeros((3, 8, 8))
+    heatmaps[0, 3, 4], heatmaps[0, 3, 3], heatmaps[0, 3, 5] = 0.8, 0.2, 0.5
+    heatmaps[0, 2, 4], heatmaps[0, 4, 4] = 0.4, 0.1
+    heatmaps[1, 0, 7], heatmaps[1, 0, 6], heatmaps[1, 1, 7] = 0.9, 0.3, 0.6
+    heatmaps[2, 5, 2], heatmaps[2, 5, 1], heatmaps[2, 5, 3] = 0.6, 0.3, 0.3
+    heatmaps[2, 4, 2] = 0.05
+    decoded = court_net.decode_heatmaps(heatmaps, stride=4)
+    assert decoded[0] == pytest.approx((18.9872, 13.0, 0.8), abs=1e-4)
+    assert decoded[1] == pytest.approx((30.0, 2.0, 0.9), abs=1e-4)
+    assert decoded[2] == pytest.approx((10.0, 20.6295, 0.6), abs=1e-4)
+
+
+def test_network_returns_one_probability_map_per_landmark():
+    torch = pytest.importorskip("torch")
+    model = court_net.build_model().eval()
+    with torch.no_grad():
+        out = model(torch.rand(1, 3, court_net.INPUT_SIZE, court_net.INPUT_SIZE))
+    assert tuple(out.shape) == (1, court_net.NUM_LANDMARKS, court_net.HEATMAP_SIZE, court_net.HEATMAP_SIZE)
+    assert 0.0 <= float(out.min()) and float(out.max()) <= 1.0
+
+
+def test_device_targets_match_the_reference_encoder():
+    torch = pytest.importorskip("torch")
+    import train_court
+    points = [(100.3, 200.7), None, (17.9, 461.2)]
+    reference = court_net.encode_heatmaps(points)
+    batch = torch.tensor([[[100.3, 200.7, 1.0], [0.0, 0.0, 0.0], [17.9, 461.2, 1.0]]])
+    built = train_court.gaussian_targets(batch)[0].numpy()
+    assert np.abs(built - reference).max() < 1e-5
+
+
+def test_relight_leaves_the_letterbox_padding_untouched():
+    torch = pytest.importorskip("torch")
+    import train_court
+    x = torch.full((2, 3, 480, 480), court_net.PAD_VALUE / 255.0)
+    x[:, :, 105:375, :] = torch.rand(2, 3, 270, 480)
+    boxes = torch.tensor([[0.0, 105.0, 480.0, 270.0]] * 2)
+    out = train_court.relight(x, boxes)
+    assert torch.equal(out[:, :, :105], x[:, :, :105])
+    assert torch.equal(out[:, :, 375:], x[:, :, 375:])
+    assert not torch.equal(out[:, :, 105:375], x[:, :, 105:375])
