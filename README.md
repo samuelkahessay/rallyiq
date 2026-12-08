@@ -30,6 +30,7 @@ The plan, in order:
 | `RallyIQ/` | The SwiftUI app: capture, on-device vision, Sessions, Swing Studio |
 | `RallyIQTests/` | Unit tests |
 | `Packages/SyncKit/` | iCloud sync for Sessions and Swing Studio data |
+| `web/` | Static mobile web client for automatic Court Lock and Recording in the browser |
 | `training/` | Python tools that build training data for the on-device models, and train and evaluate them |
 | `docs/adr/` | Architecture decisions and the reasons for them |
 | `GLOSSARY.md` | The domain terms used in code and in the app |
@@ -52,6 +53,18 @@ You need Xcode 27 or later. The app targets iOS 26.
 scripts/fetch-court-model      # download the court model, for automatic Court Lock
 open RallyIQ.xcodeproj         # set your own signing team to run on a device
 scripts/test-ios               # build and run the unit tests on a simulator
+```
+
+## Web client
+
+`web/` is a static site that runs the same ONNX court keypoint model in a mobile browser for automatic Court Lock and Recording, with no server and no upload (see `docs/adr/0008-web-client-static-in-browser-court-lock.md`). Video chunks stream to the Origin Private File System so long matches stay out of memory, and Recordings can be saved with their Court Lock JSON sidecar.
+
+```sh
+cd web
+npm install
+npm run dev:https              # HTTPS dev server on your LAN for testing on a phone
+npm run build                  # fetches the pinned ONNX model and builds static web/dist/
+npm test                       # ported Court Lock unit tests
 ```
 
 ## Contributing

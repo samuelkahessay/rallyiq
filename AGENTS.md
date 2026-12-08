@@ -21,6 +21,8 @@ The live vision engine has one path from capture to coaching, and Court capture 
 
 Court geometry lives in `SquashCourtGeometry`, `CourtHomography`, and `CourtCalibrator`. After a Recording, `CourtReviewReport` holds the per-player movement metrics and the ranked Findings, each linked to a Concept.
 
+The static web client in `web/` ports the Court Lock pipeline (`web/src/court/`), `LiveOverlayProjection`, and Recording flow to TypeScript and runs the ONNX court model in a Web Worker (ADR 0008).
+
 The Xcode project uses explicit file references. When you add or delete a file, update `RallyIQ.xcodeproj/project.pbxproj`, including the Copy Bundle Resources phase for resources.
 
 ## Verify a change
@@ -34,6 +36,13 @@ For the Python tools in `training/court`:
 
 ```sh
 cd training/court && uv run --python 3.12 --with numpy --with pillow --with pytest pytest -q tests
+```
+
+For the web client in `web/`:
+
+```sh
+cd web && npm run typecheck && npm test && npm run build
+cd web && npm run e2e         # Playwright end-to-end test (needs fixtures in web/.cache/fixtures)
 ```
 
 If `xcodebuild` fails for simulator reasons and XcodeBuildMCP is available, run `session_show_defaults`, then `session_set_defaults` with the project, scheme, and simulator, then `test_sim`.

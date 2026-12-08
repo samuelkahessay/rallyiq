@@ -1,0 +1,30 @@
+{
+  "name": "rallyiq-web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "fetch-model": "node scripts/fetch-court-model.mjs",
+    "copy-ort": "node scripts/copy-ort-wasm.mjs",
+    "prepare-assets": "npm run fetch-model && npm run copy-ort",
+    "dev": "npm run prepare-assets && vite",
+    "dev:https": "npm run prepare-assets && VITE_HTTPS=1 vite --host",
+    "build": "npm run prepare-assets && tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "e2e": "node scripts/run-e2e.mjs"
+  },
+  "dependencies": {
+    "onnxruntime-web": "^1.21.0",
+    "preact": "^10.26.4"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "^2.10.1",
+    "@vitejs/plugin-basic-ssl": "^2.0.0",
+    "playwright": "^1.52.0",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5",
+    "vitest": "^3.1.4"
+  }
+}
