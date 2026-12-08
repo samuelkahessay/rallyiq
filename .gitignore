@@ -25,3 +25,11 @@ build/
 
 Config/Signing.local.xcconfig
 training/court/processed_videos.jsonl
+
+# Web client build outputs, downloaded model weights, ONNX Runtime wasm assets, and test caches.
+web/node_modules/
+web/dist/
+web/public/models/
+web/public/ort/
+web/.cache/
+
