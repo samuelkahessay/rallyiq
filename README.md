@@ -2,6 +2,13 @@
 
 RallyIQ is an iPhone app for squash players who record their own matches. You prop the phone up behind the back wall and record. The goal is for RallyIQ to track both players on the phone while you play and show a review when you stop.
 
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset=".github/readme/court-lock-still.jpg">
+  <img src=".github/readme/court-lock.svg" width="100%" alt="Ten landmarks settle on the floor lines of a squash court seen from behind the back wall, then the lines lock and map onto a court plan.">
+</picture>
+
+*An illustration of Court Lock, drawn from the court geometry in the app. It is not app footage.*
+
 Everything runs on the iPhone. RallyIQ has no server and no accounts, and your video never leaves the phone.
 
 ## Status
