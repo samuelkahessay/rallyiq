@@ -256,6 +256,31 @@ function makeSmallFrame(time: number, byteAt: (i: number) => number): CameraFram
 }
 
 describe("CourtLineRefiner (ported from CourtLineRefinerTests.swift)", () => {
+  it("keeps Swift's sample indices and uses the back wall only for clearance", () => {
+    const painted = [
+      ["short", "painted", "y", 5.465, 0, 6.4],
+      ["left_box_rear", "painted", "y", 7.115, 0, 1.625],
+      ["right_box_rear", "painted", "y", 7.115, 4.775, 6.4],
+      ["half", "painted", "x", 3.2, 5.465, 9.75],
+      ["left_box_side", "painted", "x", 1.625, 5.465, 7.115],
+      ["right_box_side", "painted", "x", 4.775, 5.465, 7.115],
+    ];
+    const junctions = [
+      ["front", "junction", "y", 0, 0, 6.4],
+      ["left_wall", "junction", "x", 0, 0, 9.75],
+      ["right_wall", "junction", "x", 6.4, 0, 9.75],
+    ];
+    const back = ["back", "backWall", "y", 9.75, 0, 6.4];
+    const describeLine = (line: CourtLineFeature) => [
+      line.name, line.kind, line.axis, line.value, line.start, line.end,
+    ];
+    expect(CourtLineFeature.painted.map(describeLine)).toEqual(painted);
+    expect(CourtLineFeature.junctions.map(describeLine)).toEqual(junctions);
+    expect(describeLine(CourtLineFeature.backWall)).toEqual(back);
+    expect(CourtLineFeature.measured.map(describeLine)).toEqual([...painted, ...junctions]);
+    expect(CourtLineFeature.all.map(describeLine)).toEqual([...painted, ...junctions, back]);
+  });
+
   it("recovers the true court from a perturbed fit (red on wood)", () => {
     const truth = trueHomography();
     const start = perturbedHomography(1n);
@@ -266,6 +291,12 @@ describe("CourtLineRefiner (ported from CourtLineRefinerTests.swift)", () => {
       renderCourt(truth, { floor: WOOD, paint: RED })
     );
     expect(refinement.accepted, refinement.reason).toBe(true);
+    const measured = [
+      "short", "left_box_rear", "right_box_rear", "half", "left_box_side",
+      "right_box_side", "front", "left_wall", "right_wall",
+    ];
+    expect(Object.keys(refinement.samplesPerLine)).toEqual(measured);
+    expect(Object.keys(refinement.leaveOneOutShiftM)).toEqual(measured);
     expect(worstLineGapPx(refinement.homography, truth)).toBeLessThan(0.1);
   });
 
