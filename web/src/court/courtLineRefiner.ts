@@ -1,5 +1,5 @@
 import { CourtHomography } from "./courtHomography";
-import { SquashCourtGeometry } from "./squashCourtGeometry";
+import { CourtLineFeature, SquashCourtGeometry } from "./squashCourtGeometry";
 import {
   ALL_LANDMARKS,
   type CourtLineImage,
@@ -14,146 +14,12 @@ import {
   vec3Length,
 } from "./types";
 
-export type CourtLineAxis = "x" | "y";
-export type CourtLineKind = "painted" | "junction" | "backWall";
-
-export interface CourtLineFeatureDef {
-  readonly name: string;
-  readonly axis: CourtLineAxis;
-  readonly value: number;
-  readonly start: number;
-  readonly end: number;
-  readonly kind: CourtLineKind;
-}
-
-export class CourtLineFeature implements CourtLineFeatureDef {
-  readonly name: string;
-  readonly axis: CourtLineAxis;
-  readonly value: number;
-  readonly start: number;
-  readonly end: number;
-  readonly kind: CourtLineKind;
-
-  constructor(def: CourtLineFeatureDef) {
-    this.name = def.name;
-    this.axis = def.axis;
-    this.value = def.value;
-    this.start = def.start;
-    this.end = def.end;
-    this.kind = def.kind;
-  }
-
-  static readonly painted: readonly CourtLineFeature[] = [
-    new CourtLineFeature({
-      name: "short",
-      axis: "y",
-      value: SquashCourtGeometry.shortLineFromFrontM,
-      start: 0,
-      end: SquashCourtGeometry.courtWidthM,
-      kind: "painted",
-    }),
-    new CourtLineFeature({
-      name: "left_box_rear",
-      axis: "y",
-      value: SquashCourtGeometry.serviceLineFromFrontM,
-      start: 0,
-      end: SquashCourtGeometry.serviceBoxSideM,
-      kind: "painted",
-    }),
-    new CourtLineFeature({
-      name: "right_box_rear",
-      axis: "y",
-      value: SquashCourtGeometry.serviceLineFromFrontM,
-      start: SquashCourtGeometry.courtWidthM - SquashCourtGeometry.serviceBoxSideM,
-      end: SquashCourtGeometry.courtWidthM,
-      kind: "painted",
-    }),
-    new CourtLineFeature({
-      name: "half",
-      axis: "x",
-      value: SquashCourtGeometry.courtWidthM / 2,
-      start: SquashCourtGeometry.shortLineFromFrontM,
-      end: SquashCourtGeometry.courtLengthM,
-      kind: "painted",
-    }),
-    new CourtLineFeature({
-      name: "left_box_side",
-      axis: "x",
-      value: SquashCourtGeometry.serviceBoxSideM,
-      start: SquashCourtGeometry.shortLineFromFrontM,
-      end: SquashCourtGeometry.serviceLineFromFrontM,
-      kind: "painted",
-    }),
-    new CourtLineFeature({
-      name: "right_box_side",
-      axis: "x",
-      value: SquashCourtGeometry.courtWidthM - SquashCourtGeometry.serviceBoxSideM,
-      start: SquashCourtGeometry.shortLineFromFrontM,
-      end: SquashCourtGeometry.serviceLineFromFrontM,
-      kind: "painted",
-    }),
-  ];
-
-  static readonly junctions: readonly CourtLineFeature[] = [
-    new CourtLineFeature({
-      name: "front",
-      axis: "y",
-      value: 0,
-      start: 0,
-      end: SquashCourtGeometry.courtWidthM,
-      kind: "junction",
-    }),
-    new CourtLineFeature({
-      name: "left_wall",
-      axis: "x",
-      value: 0,
-      start: 0,
-      end: SquashCourtGeometry.courtLengthM,
-      kind: "junction",
-    }),
-    new CourtLineFeature({
-      name: "right_wall",
-      axis: "x",
-      value: SquashCourtGeometry.courtWidthM,
-      start: 0,
-      end: SquashCourtGeometry.courtLengthM,
-      kind: "junction",
-    }),
-  ];
-
-  static readonly backWall = new CourtLineFeature({
-    name: "back",
-    axis: "y",
-    value: SquashCourtGeometry.courtLengthM,
-    start: 0,
-    end: SquashCourtGeometry.courtWidthM,
-    kind: "backWall",
-  });
-
-  static readonly measured: readonly CourtLineFeature[] = [
-    ...CourtLineFeature.painted,
-    ...CourtLineFeature.junctions,
-  ];
-
-  static readonly all: readonly CourtLineFeature[] = [
-    ...CourtLineFeature.measured,
-    CourtLineFeature.backWall,
-  ];
-
-  get courtLine(): Vec3 {
-    return CourtLineFeature.courtLineFor(this.axis, this.value);
-  }
-
-  static courtLineFor(axis: CourtLineAxis, value: number): Vec3 {
-    return axis === "x" ? { x: 1, y: 0, z: -value } : { x: 0, y: 1, z: -value };
-  }
-
-  courtPoint(s: number, offset = 0): Vec2 {
-    return this.axis === "x"
-      ? { x: this.value + offset, y: s }
-      : { x: s, y: this.value + offset };
-  }
-}
+export {
+  CourtLineFeature,
+  type CourtLineAxis,
+  type CourtLineFeatureDef,
+  type CourtLineKind,
+} from "./squashCourtGeometry";
 
 export interface CourtLineRefinement {
   readonly input: CourtHomography;
